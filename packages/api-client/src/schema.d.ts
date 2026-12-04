@@ -1326,6 +1326,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/manga/{manga_id}/read/{source}/{chapter_id}/eink.cbz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Eink Chapter
+         * @description One chapter as a CBZ for an e-ink reader (a Kindle running KOReader): greyscale pages
+         *     fitted to a `width` x `height` screen, so the device only has to show them. Reading
+         *     progress is saved through the usual progress route.
+         */
+        get: operations["eink_chapter_manga__manga_id__read__source___chapter_id__eink_cbz_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -6775,6 +6797,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PagesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    eink_chapter_manga__manga_id__read__source___chapter_id__eink_cbz_get: {
+        parameters: {
+            query?: {
+                width?: number;
+                height?: number;
+                rotate_spreads?: boolean;
+                lang?: string | null;
+            };
+            header?: never;
+            path: {
+                manga_id: number;
+                source: string;
+                chapter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.comicbook+zip": unknown;
                 };
             };
             /** @description Validation Error */

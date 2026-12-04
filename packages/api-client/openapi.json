@@ -9856,6 +9856,121 @@
         ]
       }
     },
+    "/manga/{manga_id}/read/{source}/{chapter_id}/eink.cbz": {
+      "get": {
+        "description": "One chapter as a CBZ for an e-ink reader (a Kindle running KOReader): greyscale pages\nfitted to a `width` x `height` screen, so the device only has to show them. Reading\nprogress is saved through the usual progress route.",
+        "operationId": "eink_chapter_manga__manga_id__read__source___chapter_id__eink_cbz_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "manga_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Manga Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chapter_id",
+            "required": true,
+            "schema": {
+              "title": "Chapter Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "width",
+            "required": false,
+            "schema": {
+              "default": 600,
+              "maximum": 2000,
+              "minimum": 300,
+              "title": "Width",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "height",
+            "required": false,
+            "schema": {
+              "default": 800,
+              "maximum": 2000,
+              "minimum": 300,
+              "title": "Height",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rotate_spreads",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Rotate Spreads",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 10,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.comicbook+zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Eink Chapter",
+        "tags": [
+          "manga"
+        ]
+      }
+    },
     "/me": {
       "get": {
         "operationId": "me_me_get",
