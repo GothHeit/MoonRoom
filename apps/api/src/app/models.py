@@ -392,6 +392,9 @@ class DeviceLogin(TimestampMixin, Base):
     device_hash: Mapped[str] = mapped_column(String(64), unique=True)
     code_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime] = mapped_column(index=True)
+    # What is asking: "tv", or "kindle" (an e-reader running the MoonRoom add-on for KOReader).
+    # The phone names it, and only a TV's session starts locked behind the TV PIN.
+    kind: Mapped[str] = mapped_column(String(16), default="tv", server_default="tv")
     # The TV's browser and address, shown on the phone and stored with the session.
     user_agent: Mapped[str | None] = mapped_column(String(255), default=None)
     ip: Mapped[str | None] = mapped_column(String(64), default=None)

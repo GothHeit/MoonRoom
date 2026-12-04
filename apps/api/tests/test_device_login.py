@@ -104,3 +104,40 @@ async def test_guessing_codes_is_rate_limited(client, session):
 async def test_starting_logins_is_rate_limited_per_address(client):
     statuses = [(await client.post("/auth/device")).status_code for _ in range(21)]
     assert statuses[:20] == [201] * 20 and statuses[20] == 429
+
+
+KINDLE = {"user-agent": "MoonRoom-KOReader/1.0 (Kindle)"}
+
+
+async def test_a_kindle_signs_in_with_a_code_and_is_not_locked_like_a_tv(client, session):
+    _, phone = await make_user(session)
+    assert (
+        await client.put(
+            "/auth/pin", json={"pin": "1234", "password": "password123"}, headers=phone
+        )
+    ).status_code == 204
+    r = await client.post("/auth/device", json={"kind": "kindle"}, headers=KINDLE)
+    assert r.status_code == 201
+    login = r.json()
+    code = login["user_code"]
+
+    # The phone is told it is approving a Kindle, so it can say so.
+    info = await client.post("/auth/device/lookup", json={"code": code}, headers=phone)
+    assert info.json()["kind"] == "kindle"
+    assert (
+        await client.post("/auth/device/approve", json={"code": code}, headers=phone)
+    ).status_code == 204
+    tokens = (await poll(client, login["device_token"])).json()["tokens"]
+    kindle = {"Authorization": f"Bearer {tokens['access_token']}"}
+    # A TV would now ask for the PIN; the Kindle reads straight away.
+    assert (await client.get("/me", headers=kindle)).status_code == 200
+    assert (await client.get("/auth/pin", headers=kindle)).json()["locked"] is False
+
+
+async def test_a_tv_is_still_the_default_and_unknown_kinds_are_refused(client, session):
+    _, phone = await make_user(session)
+    code = (await start(client))["user_code"]
+    info = await client.post("/auth/device/lookup", json={"code": code}, headers=phone)
+    assert info.json()["kind"] == "tv"
+    r = await client.post("/auth/device", json={"kind": "toaster"}, headers=TV)
+    assert r.status_code == 422
