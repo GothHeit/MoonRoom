@@ -44,8 +44,10 @@ end
 --- `ctx` = {manga = card, source, lang, chapter, next = chapter or nil, page = 0-based or nil}
 function Reading.open(ctx)
     local manga, chapter = ctx.manga, ctx.chapter
-    local path = string.format("%s/%s-%s-%s.cbz", Store.download_dir(), tostring(manga.id),
-        safe(ctx.source), safe(Reading.key(chapter)))
+    -- The language is part of the name: chapter 12 in English is another file than in Portuguese.
+    local lang = ctx.lang or Api.value(chapter.lang) or "any"
+    local path = string.format("%s/%s-%s-%s-%s.cbz", Store.download_dir(), tostring(manga.id),
+        safe(ctx.source), safe(Reading.key(chapter)), safe(lang))
     if lfs.attributes(path, "mode") ~= "file" then
         local ok, err = Ui.busy(i18n.t("downloading", Api.value(chapter.number) or ""), function()
             return Api.download(
@@ -113,7 +115,9 @@ function Reading.flush_pending()
             item.body)
         if data then
             Store.clear_progress(id)
-        elseif err == "offline" or err == "signed_out" then
+        elseif err == "offline" or err == "signed_out"
+            or (err or ""):match("^http_429") or (err or ""):match("^http_5%d%d") then
+            -- Try again later: no network, no session, or the server is busy or failing.
             return
         else
             -- The server refused it for good (the chapter is gone, a limit): drop it.
