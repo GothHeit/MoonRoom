@@ -135,8 +135,8 @@
     }
   },
   "tvLink": {
-    "title": "Conectar uma TV",
-    "intro": "Digite o código que aparece na TV.",
+    "title": "Conectar uma TV ou Kindle",
+    "intro": "Digite o código que aparece na TV ou no Kindle.",
     "code": "Código",
     "continue": "Continuar",
     "confirmTitle": "Conectar esta TV?",
@@ -158,6 +158,15 @@
       "invalid": "Esse código está errado ou expirou. Confira a TV e tente de novo.",
       "rateLimited": "Muitas tentativas. Espere alguns minutos e tente de novo.",
       "unknown": "Algo deu errado. Tente de novo."
+    },
+    "kindle": {
+      "device": "Kindle (KOReader)",
+      "confirmTitle": "Conectar este Kindle?",
+      "warning": "Só aprove um código que aparece num Kindle na sua frente. Aprovar dá a esse Kindle acesso à sua conta até você desconectá-lo em Configurações, em “Onde você está conectado”.",
+      "approve": "Conectar o Kindle",
+      "doneTitle": "Seu Kindle está conectado",
+      "doneBody": "Ele abre o MoonRoom em alguns segundos. Você pode desconectá-lo quando quiser em Configurações, em “Onde você está conectado”.",
+      "declinedBody": "O Kindle não foi conectado."
     }
   }
 }

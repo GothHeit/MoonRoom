@@ -32,7 +32,7 @@ describe("formatCode", () => {
 
 describe("LinkDevice", () => {
   it("shows which TV asked, then approves it", async () => {
-    client.POST.mockResolvedValueOnce({ data: { user_agent: TIZEN, ip: "1.2.3.4", created_at: new Date().toISOString(), expires_at: new Date().toISOString() } });
+    client.POST.mockResolvedValueOnce({ data: { kind: "tv", user_agent: TIZEN, ip: "1.2.3.4", created_at: new Date().toISOString(), expires_at: new Date().toISOString() } });
     client.POST.mockResolvedValueOnce({ response: { ok: true } });
     renderLink("bcdfghjk");
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -43,8 +43,20 @@ describe("LinkDevice", () => {
     expect(client.POST).toHaveBeenLastCalledWith("/auth/device/approve", { body: { code: "BCDF-GHJK" } });
   });
 
+  it("names a Kindle as a Kindle, from asking to signed in", async () => {
+    const agent = "MoonRoom-KOReader/1.0 (Kindle)";
+    client.POST.mockResolvedValueOnce({ data: { kind: "kindle", user_agent: agent, ip: null, created_at: new Date().toISOString(), expires_at: new Date().toISOString() } });
+    client.POST.mockResolvedValueOnce({ response: { ok: true } });
+    renderLink("bcdfghjk");
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Sign in this Kindle?")).toBeInTheDocument();
+    expect(screen.getByText("Kindle (KOReader)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in the Kindle" }));
+    expect(await screen.findByText("Your Kindle is signed in")).toBeInTheDocument();
+  });
+
   it("declines a TV the person doesn't recognise", async () => {
-    client.POST.mockResolvedValueOnce({ data: { user_agent: null, ip: null, created_at: new Date().toISOString(), expires_at: new Date().toISOString() } });
+    client.POST.mockResolvedValueOnce({ data: { kind: "tv", user_agent: null, ip: null, created_at: new Date().toISOString(), expires_at: new Date().toISOString() } });
     client.POST.mockResolvedValueOnce({ response: { ok: true } });
     renderLink("BCDF-GHJK");
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
