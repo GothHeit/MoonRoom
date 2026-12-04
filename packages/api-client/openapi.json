@@ -1144,6 +1144,14 @@
             ],
             "title": "Ip"
           },
+          "kind": {
+            "enum": [
+              "tv",
+              "kindle"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "user_agent": {
             "anyOf": [
               {
@@ -1157,6 +1165,7 @@
           }
         },
         "required": [
+          "kind",
           "user_agent",
           "ip",
           "created_at",
@@ -1206,6 +1215,21 @@
           "status"
         ],
         "title": "DevicePollOut",
+        "type": "object"
+      },
+      "DeviceStartIn": {
+        "properties": {
+          "kind": {
+            "default": "tv",
+            "enum": [
+              "tv",
+              "kindle"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "title": "DeviceStartIn",
         "type": "object"
       },
       "DeviceStartOut": {
@@ -6725,6 +6749,23 @@
     "/auth/device": {
       "post": {
         "operationId": "start_device_login_auth_device_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DeviceStartIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "content": {
@@ -6735,6 +6776,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Start Device Login",

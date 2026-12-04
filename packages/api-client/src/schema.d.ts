@@ -2773,6 +2773,11 @@ export interface components {
             expires_at: string;
             /** Ip */
             ip: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "tv" | "kindle";
             /** User Agent */
             user_agent: string | null;
         };
@@ -2792,6 +2797,15 @@ export interface components {
              */
             status: "pending" | "approved";
             tokens?: components["schemas"]["TokensOut"] | null;
+        };
+        /** DeviceStartIn */
+        DeviceStartIn: {
+            /**
+             * Kind
+             * @default tv
+             * @enum {string}
+             */
+            kind: "tv" | "kindle";
         };
         /** DeviceStartOut */
         DeviceStartOut: {
@@ -4821,7 +4835,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeviceStartIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -4830,6 +4848,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceStartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
