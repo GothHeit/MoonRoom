@@ -32,6 +32,21 @@
 		}
 	}
 
+	# The MoonRoom add-on for KOReader (Kindles) has no browser, so it can't use the web app's
+	# cookies: it talks to the API with bearer tokens. Only what it needs is reachable here:
+	# signing in with a code shown on the Kindle, keeping that session, and reading manga.
+	@kindle path_regexp ^/kindle/api/(auth/device|auth/device/token|auth/refresh|auth/logout|me|me/mangalist(/[^/]+)?|manga/.+|notifications(/.+)?)$
+	handle @kindle {
+		uri strip_prefix /kindle/api
+		reverse_proxy api:8000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+	@kindle_other path /kindle/api /kindle/api/*
+	handle @kindle_other {
+		respond 404
+	}
+
 	# Everything else is the web app, which talks to the API on the private network.
 	handle {
 		reverse_proxy web:3000 {
