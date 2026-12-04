@@ -22,6 +22,7 @@ from app.errors import ApiError
 from app.ids import MangaId
 from app.mal.client import MANGA_RANKINGS, MalClient, is_safe
 from app.mal.genres import GENRE_IDS, GENRES
+from app.manga import eink
 from app.manga.base import Chapter, ChapterList, MangaSource, trust_numbers
 from app.manga.pagecache import MAX_PAGE_BYTES, PageCache
 from app.models import MalLink, MangaContinueHidden, MangaProgress, User
@@ -64,6 +65,12 @@ GENRE_ROWS = 4
 # A page link lives this long: a chapter is read in one sitting, and the reader asks again.
 PAGE_LINK_LIFETIME = 6 * 3600
 PAGE_CACHE_CONTROL = "private, max-age=86400, immutable"
+CBZ_TYPE = "application/vnd.comicbook+zip"
+# Pages fetched at once while packing a chapter, and the longest chapter packed.
+EINK_FETCHES = 4
+MAX_EINK_PAGES = 400
+# MAL media types read left to right (or as a strip); everything else is right to left.
+LEFT_TO_RIGHT = {"manhwa", "manhua", "oel", "novel", "light_novel"}
 # Languages the reader prefers, by the user's locale, when the user hasn't picked one.
 LOCALE_LANGS = {"pt": ("pt-br", "en"), "en": ("en",)}
 
@@ -192,9 +199,19 @@ async def page(
         path, media_type = hit
         return FileResponse(path, media_type=media_type, headers=headers)
 
+    data, media_type = await _download_page(request, u, r)
+    return Response(data, media_type=media_type, headers=headers)
+
+
+async def _download_page(request: Request, url: str, referer: str) -> tuple[bytes, str]:
+    """A page image from its host, kept on disk for the next reader. Only a picture is kept and
+    returned: an error page sent as 200 must not be stored as one."""
+    cache: PageCache = request.app.state.page_cache
     http: httpx.AsyncClient = request.app.state.http
     try:
-        upstream, final_url = await open_upstream(http, u, {"Referer": r} if r else {})
+        upstream, final_url = await open_upstream(
+            http, url, {"Referer": referer} if referer else {}
+        )
     except httpx.HTTPError as exc:
         raise ApiError(502, "upstream_failed", "The page host did not answer") from exc
     try:
@@ -213,12 +230,21 @@ async def page(
     finally:
         await upstream.aclose()
     data = b"".join(chunks)
-    # Only a picture is served and kept: an error page sent as 200 must not be stored as one.
     media_type = upstream.headers.get("content-type", "").split(";")[0].strip().lower()
     if media_type not in hls.SAFE_IMAGES:
         raise ApiError(502, "upstream_failed", "The page host did not send a picture")
-    await asyncio.to_thread(cache.put, u, media_type, data)
-    return Response(data, media_type=media_type, headers=headers)
+    await asyncio.to_thread(cache.put, url, media_type, data)
+    return data, media_type
+
+
+async def _page_bytes(request: Request, url: str, referer: str) -> bytes:
+    """A page for repacking: from the disk cache when someone read it already."""
+    cache: PageCache = request.app.state.page_cache
+    hit = await asyncio.to_thread(cache.get, url)
+    if hit is not None:
+        return await asyncio.to_thread(hit[0].read_bytes)
+    data, _ = await _download_page(request, url, referer)
+    return data
 
 
 def _row(row_id: HomeRowId, nodes: list[dict], **extra) -> MangaHomeRow:
@@ -550,6 +576,85 @@ async def pages(
         next=chapter_out(following) if following else None,
         progress=progress_out(saved) if saved else None,
     )
+
+
+@router.get(
+    "/{manga_id}/read/{source}/{chapter_id}/eink.cbz",
+    response_class=Response,
+    responses={200: {"content": {CBZ_TYPE: {}}}},
+    dependencies=[throttle("eink_chapter")],
+)
+async def eink_chapter(
+    request: Request,
+    manga_id: MangaId,
+    source: str,
+    chapter_id: str,
+    user: CurrentUser,
+    session: Session,
+    width: Annotated[int, Query(ge=eink.MIN_SIDE, le=eink.MAX_SIDE)] = 600,
+    height: Annotated[int, Query(ge=eink.MIN_SIDE, le=eink.MAX_SIDE)] = 800,
+    rotate_spreads: bool = True,
+    lang: Annotated[str | None, Query(max_length=10)] = None,
+):
+    """One chapter as a CBZ for an e-ink reader (a Kindle running KOReader): greyscale pages
+    fitted to a `width` x `height` screen, so the device only has to show them. Reading
+    progress is saved through the usual progress route."""
+    src = _sources(request).get(source)
+    if src is None:
+        raise ApiError(404, "not_available", "Unknown manga source")
+    manga = await _mal(request).visible_manga(manga_id, user.show_nsfw)
+    await session.commit()  # fetching and converting take a while: don't hold a connection
+    try:
+        listed, found = await asyncio.gather(
+            asyncio.wait_for(src.chapters(manga, lang), SOURCE_TIMEOUT),
+            asyncio.wait_for(src.pages(manga, chapter_id), SOURCE_TIMEOUT),
+        )
+    except Exception as exc:
+        raise ApiError(502, "upstream_failed", "The manga source did not answer") from exc
+    if found is None or not found.urls:
+        raise ApiError(404, "not_available", "This chapter isn't available any more")
+    if len(found.urls) > MAX_EINK_PAGES:
+        raise ApiError(413, "too_many_pages", "This chapter is too long to pack")
+    chapter = next((c for c in (listed.chapters if listed else []) if c.id == chapter_id), None)
+
+    screen = eink.Screen(width, height, rotate_spreads)
+    referer = found.upstream_headers.get("Referer", "")
+    gate = asyncio.Semaphore(EINK_FETCHES)
+
+    async def one(url: str) -> bytes:
+        async with gate:
+            data = await _page_bytes(request, url, referer)
+        try:
+            return await asyncio.to_thread(eink.eink_page, data, screen)
+        except eink.BadPage as exc:
+            raise ApiError(502, "upstream_failed", "The page host sent a broken picture") from exc
+
+    pages = await asyncio.gather(*(one(url) for url in found.urls))
+    number = chapter.number if chapter else ""
+    info = eink.ChapterInfo(
+        series=manga.get("title") or "",
+        number=number,
+        title=chapter.title if chapter else None,
+        lang=chapter.lang if chapter else (lang or ""),
+        pages=len(pages),
+        right_to_left=manga.get("media_type") not in LEFT_TO_RIGHT,
+    )
+    body = await asyncio.to_thread(eink.pack_cbz, list(pages), info)
+    name = f"{manga_id}-{_safe_name(number or chapter_id)}.cbz"
+    return Response(
+        body,
+        media_type=CBZ_TYPE,
+        headers={
+            "content-disposition": f'attachment; filename="{name}"',
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+        },
+    )
+
+
+def _safe_name(text: str) -> str:
+    """A chapter number or id as a file name part: letters, digits, dots and dashes only."""
+    return "".join(c if c.isalnum() or c in ".-" else "-" for c in text)[:40] or "chapter"
 
 
 @router.delete("/{manga_id}/continue", status_code=204)

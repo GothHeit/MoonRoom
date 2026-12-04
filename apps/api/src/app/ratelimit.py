@@ -286,6 +286,8 @@ ACTION_RULES: dict[str, tuple[int, float]] = {
     # The Language menu: asked when an episode opens and when it nears its end.
     "languages": (120, 600),
     "search": (120, 60),
+    # A chapter packed for an e-ink reader: every page fetched and converted at once.
+    "eink_chapter": (60, 600),
     "stream_start": (120, 600),
     # TV sign-in: showing a code and polling it per address, entering codes per user.
     "device_start": (20, 600),
