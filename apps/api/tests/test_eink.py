@@ -1,5 +1,6 @@
 """Chapters packed for e-ink readers: greyscale pages fitted to the screen, in a CBZ."""
 
+import asyncio
 import io
 import zipfile
 
@@ -49,6 +50,13 @@ def test_transparency_is_paper_and_small_scans_grow_only_so_far():
     page = opened(eink.eink_page(clear, KINDLE))
     assert page.getpixel((50, 50)) > 240  # white, not black
     assert page.size == (200, 300)  # at most twice as big
+
+
+def test_a_large_jpeg_is_decoded_small_and_a_huge_page_is_refused():
+    page = opened(eink.eink_page(picture((3000, 4500)), KINDLE))
+    assert page.size == (533, 800) and page.mode == "L"
+    with pytest.raises(eink.BadPage):
+        eink.eink_page(picture((5000, 5000), fmt="PNG"), KINDLE)
 
 
 def test_what_is_not_a_picture_is_refused():
@@ -136,3 +144,31 @@ async def test_eink_chapters_need_a_reader_a_sane_screen_and_a_real_chapter(
         return_value=httpx.Response(200, content=b"<html>", headers={"content-type": "text/html"})
     )
     assert (await client.get(url, headers=headers)).status_code == 502
+
+
+@respx.mock
+async def test_only_a_few_chapters_are_packed_at_once(client, session, tmp_path, monkeypatch):
+    from app.routers import manga as manga_router
+
+    fastapi_app.state.manga_sources = {"fake": FakeSource()}
+    fastapi_app.state.page_cache = manga_router.new_page_cache(str(tmp_path), 10)
+    slots = fastapi_app.state.eink_slots = asyncio.Semaphore(1)
+    monkeypatch.setattr(manga_router, "EINK_WAIT", 0.05)
+    _, headers = await make_user(session, "kafka")
+    mock_details(1)
+    for n in (1, 2):
+        respx.get(f"https://pages.example/{n}.jpg").mock(
+            return_value=httpx.Response(
+                200, content=picture((600, 800)), headers={"content-type": "image/jpeg"}
+            )
+        )
+    url = "/manga/1/read/fake/c1/eink.cbz"
+    try:
+        await slots.acquire()  # another chapter is being packed
+        r = await client.get(url, headers=headers)
+        assert r.status_code == 503 and r.headers["retry-after"] == "30"
+        slots.release()
+        assert (await client.get(url, headers=headers)).status_code == 200
+        assert (await client.get(url, headers=headers)).status_code == 200  # the slot came back
+    finally:
+        del fastapi_app.state.eink_slots

@@ -69,6 +69,11 @@ CBZ_TYPE = "application/vnd.comicbook+zip"
 # Pages fetched at once while packing a chapter, and the longest chapter packed.
 EINK_FETCHES = 4
 MAX_EINK_PAGES = 400
+# Chapters packed at once by the whole process (pages are held in memory while packing),
+# and how long a request waits for a free slot before it is told to come back later.
+EINK_CHAPTERS = 2
+EINK_WAIT = 10
+EINK_RETRY_AFTER = 30
 # MAL media types read left to right (or as a strip); everything else is right to left.
 LEFT_TO_RIGHT = {"manhwa", "manhua", "oel", "novel", "light_novel"}
 # Languages the reader prefers, by the user's locale, when the user hasn't picked one.
@@ -622,14 +627,30 @@ async def eink_chapter(
     gate = asyncio.Semaphore(EINK_FETCHES)
 
     async def one(url: str) -> bytes:
+        # Fetch and convert under the same gate, so at most EINK_FETCHES raw pages are held.
         async with gate:
             data = await _page_bytes(request, url, referer)
-        try:
-            return await asyncio.to_thread(eink.eink_page, data, screen)
-        except eink.BadPage as exc:
-            raise ApiError(502, "upstream_failed", "The page host sent a broken picture") from exc
+            try:
+                return await asyncio.to_thread(eink.eink_page, data, screen)
+            except eink.BadPage as exc:
+                raise ApiError(
+                    502, "upstream_failed", "The page host sent a broken picture"
+                ) from exc
 
-    pages = await asyncio.gather(*(one(url) for url in found.urls))
+    slots = _eink_slots(request)
+    try:
+        await asyncio.wait_for(slots.acquire(), EINK_WAIT)
+    except TimeoutError:
+        raise ApiError(
+            503,
+            "busy",
+            "Too many chapters are being packed; try again shortly",
+            headers={"Retry-After": str(EINK_RETRY_AFTER)},
+        ) from None
+    try:
+        pages = await asyncio.gather(*(one(url) for url in found.urls))
+    finally:
+        slots.release()
     number = chapter.number if chapter else ""
     info = eink.ChapterInfo(
         series=manga.get("title") or "",
@@ -650,6 +671,14 @@ async def eink_chapter(
             "x-content-type-options": "nosniff",
         },
     )
+
+
+def _eink_slots(request: Request) -> asyncio.Semaphore:
+    """The process-wide limit on chapters being packed, made on first use in the app's loop."""
+    slots = getattr(request.app.state, "eink_slots", None)
+    if slots is None:
+        slots = request.app.state.eink_slots = asyncio.Semaphore(EINK_CHAPTERS)
+    return slots
 
 
 def _safe_name(text: str) -> str:

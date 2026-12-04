@@ -23,7 +23,7 @@ SPREAD_RATIO = 1.1
 MAX_UPSCALE = 2.0
 JPEG_QUALITY = 85
 # Decompression bombs: a page bigger than this many pixels is refused, not decoded.
-MAX_PIXELS = 40_000_000
+MAX_PIXELS = 20_000_000
 
 
 class BadPage(ValueError):
@@ -44,6 +44,10 @@ def eink_page(data: bytes, screen: Screen) -> bytes:
         with Image.open(io.BytesIO(data)) as opened:
             if opened.width * opened.height > MAX_PIXELS:
                 raise BadPage("page is too large")
+            if opened.format == "JPEG":
+                # Decode straight to grey at a fraction of the size: far less memory and time.
+                side = max(screen.width, screen.height)
+                opened.draft("L", (side, side))
             opened.load()
             image = ImageOps.exif_transpose(opened)
     except (OSError, Image.DecompressionBombError, SyntaxError) as exc:
