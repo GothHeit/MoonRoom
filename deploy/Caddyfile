@@ -33,9 +33,16 @@
 	}
 
 	# The MoonRoom add-on for KOReader (Kindles) has no browser, so it can't use the web app's
-	# cookies: it talks to the API with bearer tokens. Only what it needs is reachable here:
-	# signing in with a code shown on the Kindle, keeping that session, and reading manga.
-	@kindle path_regexp ^/kindle/api/(auth/device|auth/device/token|auth/refresh|auth/logout|me|me/mangalist(/[^/]+)?|manga/.+|notifications(/.+)?)$
+	# cookies: it talks to the API with bearer tokens. Only the calls it makes are reachable here,
+	# each by method and path: signing in with a code shown on the Kindle, keeping that session,
+	# reading manga and saving progress, its MyAnimeList list entry, and the new-chapter notices.
+	# A segment never starts with a dot, so ".." can't climb out of a route.
+	@kindle expression <<CEL
+		({method} == "POST" && {path}.matches("^/kindle/api/auth/(device|device/token|refresh|logout)$"))
+		|| ({method} == "GET" && {path}.matches("^/kindle/api/(me|notifications|manga/search|manga/home|manga/[0-9]+|manga/[0-9]+/chapters|me/mangalist/[0-9]+|manga/[0-9]+/read/[^/.][^/]*/[^/.][^/]*/eink[.]cbz)$"))
+		|| ({method} == "PATCH" && {path}.matches("^/kindle/api/me/mangalist/[0-9]+$"))
+		|| ({method} == "PUT" && {path}.matches("^/kindle/api/manga/[0-9]+/progress/[^/.][^/]*$"))
+		CEL
 	handle @kindle {
 		uri strip_prefix /kindle/api
 		reverse_proxy api:8000 {
