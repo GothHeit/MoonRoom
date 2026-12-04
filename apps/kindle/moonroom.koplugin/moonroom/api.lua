@@ -271,7 +271,7 @@ function Api.sign_out()
     if tokens and tokens.refresh_token then
         anonymous("/auth/logout", { refresh_token = tokens.refresh_token })
     end
-    Store.sign_out()
+    Store.sign_out(true)
 end
 
 --- Plain GET of a public file (a cover picture), no session sent. True when saved.

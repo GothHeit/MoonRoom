@@ -59,7 +59,14 @@ function Store.user()
     return open():readSetting("user")
 end
 
+--- Save who is signed in ({id, username}, or nil when /me couldn't be read). Reading left
+--- by someone else on this Kindle (queued positions, downloaded chapters) is forgotten, so it
+--- never reaches the new person's account.
 function Store.set_user(user)
+    local before = Store.user()
+    if not user or not before or before.id ~= user.id then
+        Store.forget_reading()
+    end
     save("user", user)
 end
 
@@ -90,6 +97,15 @@ function Store.download_dir()
     return dir
 end
 
+local function remove_chapter(path)
+    os.remove(path)
+    -- KOReader's own notes on the file (last page, settings) live in a folder beside it.
+    local sidecar = path:gsub("%.cbz$", ".sdr")
+    if lfs.attributes(sidecar, "mode") == "directory" then
+        pcall(ffiUtil.purgeDir, sidecar)
+    end
+end
+
 --- What a downloaded file is: {manga_id, title, source, chapter_id, number, lang, pages,
 --- next = {id, number} or nil}.
 function Store.chapter_of(path)
@@ -110,12 +126,7 @@ function Store.remember_chapter(path, info)
         return (files[a].saved_at or 0) > (files[b].saved_at or 0)
     end)
     for i = KEEP_CHAPTERS + 1, #paths do
-        os.remove(paths[i])
-        -- KOReader's own notes on the file (last page, settings) live in a folder beside it.
-        local sidecar = paths[i]:gsub("%.cbz$", ".sdr")
-        if lfs.attributes(sidecar, "mode") == "directory" then
-            pcall(ffiUtil.purgeDir, sidecar)
-        end
+        remove_chapter(paths[i])
         files[paths[i]] = nil
     end
     save("files", files)
@@ -143,9 +154,24 @@ function Store.clear_progress(key)
     save("pending", next(pending) and pending or nil)
 end
 
-function Store.sign_out()
+--- Drop queued positions and downloaded chapters (they belong to whoever was signed in).
+function Store.forget_reading()
+    for path in pairs(open():readSetting("files") or {}) do
+        remove_chapter(path)
+    end
+    save("files", nil)
+    save("pending", nil)
+end
+
+--- End the session. `forget` (the person chose to sign out) also drops who it was and their
+--- reading; when the session merely ran out they are kept, so the same person signing in
+--- again loses nothing, and someone else signing in clears them (see set_user).
+function Store.sign_out(forget)
     save("tokens", nil)
-    save("user", nil)
+    if forget then
+        save("user", nil)
+        Store.forget_reading()
+    end
 end
 
 return Store

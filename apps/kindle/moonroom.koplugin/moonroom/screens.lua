@@ -1012,9 +1012,7 @@ function SignIn:poll(interval)
     local result, err = Api.poll_sign_in(self.device_token)
     if result == true then
         local me = Api.get("/me")
-        if type(me) == "table" then
-            Store.set_user({ username = value(me.username) })
-        end
+        Store.set_user(type(me) == "table" and { id = value(me.id), username = value(me.username) } or nil)
         UIManager:close(self)
         Ui.toast(t("signed_in", type(me) == "table" and value(me.username) or ""), 2)
         Screens.home()
