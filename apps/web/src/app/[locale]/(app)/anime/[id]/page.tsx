@@ -1,5 +1,6 @@
 import { errorCode } from "@app/api-client";
 import type { Metadata } from "next";
+import { artUrl } from "@/lib/catalog";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -103,7 +104,7 @@ export default async function TitlePage({ params }: PageProps<"/[locale]/anime/[
   const t = await getTranslations("titlePage");
 
   const [anime, list] = await Promise.all([unwrap(details(id, locale), locale), listState(id)]);
-  const poster = anime.main_picture?.medium ?? anime.main_picture?.large;
+  const poster = artUrl(anime.main_picture?.medium ?? anime.main_picture?.large);
 
   // The sources come from scrapers that can be slow or down: the page renders without them and
   // the parts that need them stream in.
@@ -161,7 +162,7 @@ export default async function TitlePage({ params }: PageProps<"/[locale]/anime/[
                 key={r.anime.id}
                 href={`/anime/${r.anime.id}`}
                 title={r.anime.title}
-                image={r.anime.main_picture?.medium}
+                image={artUrl(r.anime.main_picture?.medium)}
                 caption={
                   t.has(`relation.${r.relation_type}`) ? t(`relation.${r.relation_type}`) : r.relation_type_formatted
                 }
@@ -177,7 +178,7 @@ export default async function TitlePage({ params }: PageProps<"/[locale]/anime/[
                 key={r.anime.id}
                 href={`/anime/${r.anime.id}`}
                 title={r.anime.title}
-                image={r.anime.main_picture?.medium}
+                image={artUrl(r.anime.main_picture?.medium)}
                 seed={r.anime.id}
               />
             ))}

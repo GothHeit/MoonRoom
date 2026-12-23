@@ -1715,6 +1715,7 @@
             "enum": [
               "continue_watching",
               "my_list",
+              "films",
               "similar",
               "friends_popular",
               "seasonal",

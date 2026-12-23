@@ -2995,7 +2995,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "continue_watching" | "my_list" | "similar" | "friends_popular" | "seasonal" | "top" | "genre";
+            id: "continue_watching" | "my_list" | "films" | "similar" | "friends_popular" | "seasonal" | "top" | "genre";
             /** Items */
             items: components["schemas"]["HomeItem"][];
         };

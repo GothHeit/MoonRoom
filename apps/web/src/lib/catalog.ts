@@ -18,7 +18,11 @@ export const animeHref = (id: number) => `/anime/${id}`;
 /** Opens an episode without naming a source: the page picks one that has the title. */
 export const watchHref = (id: number, episode: number) => `/continue/${id}/${episode}`;
 
-export const posterOf = (card: AnimeCard) => card.main_picture?.large ?? card.main_picture?.medium ?? null;
+/** Library films (no catalog art) come with a signed link relative to the API: browsers reach it
+ *  through the proxy. Catalog art is already a full address. */
+export const artUrl = <T extends string | null | undefined>(url: T): T | string =>
+  typeof url === "string" && url.startsWith("/watch/") ? `/api/proxy${url}` : url;
+export const posterOf = (card: AnimeCard) => artUrl(card.main_picture?.large ?? card.main_picture?.medium ?? null);
 
 /** "2024 · ★ 8.4" with whatever the card knows. */
 export function captionOf(card: AnimeCard) {

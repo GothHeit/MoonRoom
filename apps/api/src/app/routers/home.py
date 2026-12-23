@@ -7,10 +7,12 @@ from typing import TYPE_CHECKING, Annotated, Literal
 from fastapi import APIRouter, Query, Request
 from sqlalchemy import func, select
 
+from app import hls
 from app.config import get_settings
 from app.db import utcnow
-from app.deps import CurrentUser, Session
+from app.deps import CurrentSessionId, CurrentUser, Session
 from app.errors import ApiError
+from app.films import films, with_poster
 from app.mal.client import MalClient, is_safe
 from app.mal.genres import GENRE_IDS
 from app.models import ContinueHidden, MalLink, WatchProgress
@@ -283,6 +285,7 @@ async def home(
     request: Request,
     user: CurrentUser,
     session: Session,
+    sid: CurrentSessionId,
     lang: Annotated[Literal["en", "pt"], Query()] = "en",
 ):
     mal: MalClient = request.app.state.mal
@@ -366,9 +369,12 @@ async def home(
         raise ApiError(502, "mal_unavailable", "MyAnimeList is unavailable")
 
     top_nodes = [i["node"] for i in (top or {}).get("data", [])]
+    viewer = hls.Viewer(str(user.id), str(sid))
+    film_items = _items([with_poster(n, viewer) for n in await films()])
     rows = [
         HomeRow(id="continue_watching", items=continuing),
         HomeRow(id="my_list", items=my_list),
+        HomeRow(id="films", items=film_items),
         *([similar] if similar else []),
         HomeRow(id="seasonal", items=_items(seasonal_nodes)),
         HomeRow(id="friends_popular", items=friends_popular),

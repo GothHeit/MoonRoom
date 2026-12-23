@@ -28,8 +28,13 @@ from app.library import (
     FONT_INDEX,
     FONTS_DIR,
     MASTER,
+    POSTER,
     THUMBNAIL,
     TITLE_META,
+    film_id,
+    film_meta,
+    finished_episodes,
+    is_film_id,
     read_json,
     title_dir,
     write_json,
@@ -74,9 +79,14 @@ class IngestError(Exception):
 class Manifest:
     """What a folder holds. Read from moonroom.toml in the folder; command line flags win."""
 
-    mal_id: int
+    mal_id: int = 0
     lang: str = "sub"
     title: str = ""
+    # A film or other title that isn't on MyAnimeList: it gets an id of its own (from the
+    # title), one episode, and only the original video, repackaged. Nothing is re-encoded.
+    film: bool = False
+    year: int = 0
+    synopsis: str = ""
     # Regex whose first group is the episode number; default: the last number in the name
     # outside brackets.
     episode_pattern: str = ""
@@ -119,7 +129,7 @@ def load_manifest(folder: Path, path: Path | None, overrides: dict[str, Any]) ->
     elif path is not None:
         raise IngestError(f"Manifest not found: {path}")
     data.update({k: v for k, v in overrides.items() if v is not None})
-    if "mal_id" not in data:
+    if "mal_id" not in data and not data.get("film"):
         raise IngestError(f"No MAL id: write mal_id in {source} or pass --mal-id")
     if data.get("lang", "sub") not in ("sub", "dub"):
         raise IngestError("lang must be sub or dub")
@@ -127,8 +137,14 @@ def load_manifest(folder: Path, path: Path | None, overrides: dict[str, Any]) ->
     unknown = set(data) - set(known)
     if unknown:
         raise IngestError(f"Unknown manifest keys: {', '.join(sorted(unknown))}")
+    manifest = Manifest(**data)
+    if manifest.film:
+        if manifest.mal_id and not is_film_id(manifest.mal_id):
+            raise IngestError("A film can't have a MAL id: remove mal_id or film")
+        if not manifest.mal_id:
+            manifest.mal_id = film_id(manifest.title or folder.name)
     # The title stays empty when nothing names it, so a later run keeps the one already stored.
-    return Manifest(**data)
+    return manifest
 
 
 def episode_number(name: str, manifest: Manifest) -> int | None:
@@ -146,6 +162,14 @@ def episode_number(name: str, manifest: Manifest) -> int | None:
 
 def find_episodes(folder: Path, manifest: Manifest) -> dict[int, Path]:
     """Episode number -> file. Refuses to guess when two files land on the same number."""
+    if manifest.film:
+        videos = [
+            p for p in sorted(folder.iterdir())
+            if p.is_file() and p.suffix.lower() in VIDEO_EXTENSIONS
+        ]  # fmt: skip
+        if len(videos) != 1:
+            raise IngestError(f"A film folder needs exactly one video file, found {len(videos)}")
+        return {1: videos[0]}
     found: dict[int, Path] = {}
     for path in sorted(folder.iterdir()):
         if not path.is_file() or path.suffix.lower() not in VIDEO_EXTENSIONS:
@@ -437,6 +461,19 @@ def thumbnail(src: Path, duration: float, out: Path) -> None:
     )  # fmt: skip
 
 
+def poster(src: Path, out: Path) -> None:
+    """A still for the film's card, taken a fifth of the way in."""
+    duration = float(probe(src).get("format", {}).get("duration") or 0)
+    run(
+        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{duration * 0.2:.2f}",
+         "-i", str(src), "-frames:v", "1", "-vf", "scale=-2:720", "-q:v", "4", str(out)]
+    )  # fmt: skip
+
+
+def result_done(title: Path) -> list[int]:
+    return finished_episodes(title)[0]
+
+
 def _source_stamp(src: Path) -> dict:
     stat = src.stat()
     return {"file": src.name, "size": stat.st_size, "mtime": int(stat.st_mtime)}
@@ -466,7 +503,12 @@ def ingest_episode(
         name = "hevc" if video.get("codec_name") == "hevc" else "h264"
         remux(src, video, audio, work / name)
         variants.append(name)
-    if "h264" not in variants:
+    if manifest.film and not variants:
+        raise IngestError(
+            f"A film is only repackaged, and {video.get('codec_name')} {video.get('pix_fmt')} "
+            "isn't HEVC or 8-bit H.264: convert it first"
+        )
+    if not manifest.film and "h264" not in variants:
         encode_h264(src, video, audio, work / "h264", options)
         variants.append("h264")
     details = [(v, _variant_info(work / v)) for v in variants]
@@ -516,7 +558,8 @@ def ingest(
     title = title_dir(root, manifest.mal_id, manifest.lang)
     title.mkdir(parents=True, exist_ok=True)
     name = title_name(title, manifest, folder)
-    write_title(title, name)
+    extra = film_meta(manifest)
+    write_title(title, name, extra)
     result = Result()
     for number, src in sorted(episodes.items()):
         if only is not None and number not in only:
@@ -534,9 +577,11 @@ def ingest(
         if converted:
             result.converted += 1
             # Listed right away, so a long run shows each episode as soon as it is ready.
-            write_title(title, name)
+            write_title(title, name, extra)
         else:
             result.skipped += 1
             log("  already converted, skipped")
-    write_title(title, name)
+    write_title(title, name, extra)
+    if manifest.film and 1 in result_done(title) and not (title / POSTER).exists():
+        poster(episodes[1], title / POSTER)
     return result

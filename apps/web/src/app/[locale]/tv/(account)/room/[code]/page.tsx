@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { artUrl } from "@/lib/catalog";
 
 import { styleOf } from "@/components/player/subtitleStyle";
 import { TvRoom } from "@/components/tv/room/TvRoom";
@@ -47,7 +48,7 @@ export default async function TvRoomPage({ params }: Params) {
       meId={me.id}
       episodes={[...(episodes?.data?.episodes ?? [])].sort((a, b) => a - b)}
       thumbnails={episodes?.data?.thumbnails ?? {}}
-      poster={anime?.data?.main_picture?.large ?? anime?.data?.main_picture?.medium ?? null}
+      poster={artUrl(anime?.data?.main_picture?.large ?? anime?.data?.main_picture?.medium ?? null)}
       subtitleLang={me.subtitle_lang}
       subtitleStyle={styleOf(preferences?.data)}
       showSkips={preferences?.data?.show_skip_buttons ?? true}

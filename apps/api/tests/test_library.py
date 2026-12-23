@@ -7,9 +7,10 @@ import httpx
 import pytest
 import respx
 
+from app import films as _films
 from app import hls
 from app.config import get_settings
-from app.library import EPISODE_META, read_json, write_json
+from app.library import EPISODE_META, film_id, is_film_id, read_json, write_json
 from app.library.fonts import font_names
 from app.library.ingest import (
     IngestError,
@@ -496,3 +497,64 @@ def test_scan_converts_every_folder_with_a_manifest(tmp_path: Path):
     log = write_log(library, tree, again).read_text()
     assert "0 converted, 1 already done, 2 failed, 1 without moonroom.toml" in log
     assert f"no moonroom.toml: {loose}" in log
+
+
+@pytest.fixture(scope="module")
+def films(tmp_path_factory) -> tuple[Path, int]:
+    """A film that isn't on MAL, converted once: kept as HEVC, one episode, a poster."""
+    originals = tmp_path_factory.mktemp("Moon Film")
+    make_episode(originals, "Moon.Film.2021.2160p.mkv", make_font("Test Sans"))
+    root = tmp_path_factory.mktemp("films")
+    manifest = load_manifest(originals, None, {"film": True, "title": "Moon Film", "year": 2021})
+    result = ingest(originals, root, manifest, Options(preset="ultrafast"), log=lambda _: None)
+    assert result.converted == 1
+    return root, manifest.mal_id
+
+
+def test_film_manifest_gets_its_own_id_and_one_episode(tmp_path: Path):
+    (tmp_path / "Moon.Film.mkv").write_bytes(b"x")
+    manifest = load_manifest(tmp_path, None, {"film": True, "title": "Moon Film"})
+    assert is_film_id(manifest.mal_id)
+    assert manifest.mal_id == film_id("  moon film ")
+    assert find_episodes(tmp_path, manifest) == {1: tmp_path / "Moon.Film.mkv"}
+    with pytest.raises(IngestError, match="MAL id"):
+        load_manifest(tmp_path, None, {"film": True, "mal_id": 2167})
+    (tmp_path / "Other.mkv").write_bytes(b"x")
+    with pytest.raises(IngestError, match="exactly one"):
+        find_episodes(tmp_path, manifest)
+
+
+@needs_ffmpeg
+def test_film_is_only_repackaged(films: tuple[Path, int]):
+    root, film = films
+    title = root / str(film) / "sub"
+    meta = read_json(title / "title.json")
+    assert meta["film"] is True and meta["year"] == 2021 and meta["episodes"] == [1]
+    assert (title / "poster.jpg").stat().st_size > 0
+    assert read_json(title / "1" / EPISODE_META)["variants"] == ["hevc"]
+    assert not (title / "1" / "h264").exists()
+
+
+@needs_ffmpeg
+async def test_film_shows_in_search_and_details_and_plays(client, session, films, monkeypatch):
+    root, film = films
+    monkeypatch.setattr(get_settings(), "local_library_dirs", str(root))
+    fastapi_app.state.sources = {"local": LocalSource(root)}
+    _films._cache.clear()
+    _, headers = await make_user(session, "kafka")
+
+    found = (await client.get("/anime/search", params={"q": "mo"}, headers=headers)).json()
+    assert [a["id"] for a in found["data"][:1]] == [film]
+    card = found["data"][0]
+    assert card["title"] == "Moon Film" and card["start_season"]["year"] == 2021
+    poster = await client.get(proxied(card["main_picture"]["medium"].removeprefix("/watch/")))
+    assert poster.headers["content-type"] == "image/jpeg"
+
+    details = (await client.get(f"/anime/{film}", headers=headers)).json()
+    assert details["title"] == "Moon Film" and details["media_type"] == "movie"
+    assert (await client.get("/anime/2000000042", headers=headers)).status_code == 404
+
+    play = (await client.post(f"/watch/local/{film}/episodes/1/play", headers=headers)).json()
+    master = await client.get(play["url"], headers=headers)
+    variants = [line for line in master.text.splitlines() if line.startswith("hls?u=file")]
+    assert len(variants) == 1

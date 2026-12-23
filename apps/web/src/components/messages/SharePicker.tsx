@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { artUrl } from "@/lib/catalog";
 import { useEffect, useId, useState } from "react";
 
 import type { components } from "@app/api-client";
@@ -45,7 +46,7 @@ export function SharePicker({ onClose, onPick }: { onClose: () => void; onPick: 
           ? await api.GET("/anime/search", { params: { query: { q } } }).then((r) => r.data?.data, () => undefined)
           : await api.GET("/manga/search", { params: { query: { q } } }).then((r) => r.data?.data, () => undefined);
       if (!live) return;
-      setHits((found ?? []).slice(0, 20).map((n) => ({ id: n.id, title: n.title, poster: n.main_picture?.medium })));
+      setHits((found ?? []).slice(0, 20).map((n) => ({ id: n.id, title: n.title, poster: artUrl(n.main_picture?.medium) })));
     }, DEBOUNCE_MS);
     return () => {
       live = false;
@@ -70,7 +71,7 @@ export function SharePicker({ onClose, onPick }: { onClose: () => void; onPick: 
         if (!live) return;
         const seen = new Set<number>();
         const unique = cards.filter((c) => !seen.has(c.id) && seen.add(c.id)).slice(0, SUGGESTIONS);
-        setSuggested((all) => ({ ...all, [kind]: unique.map((c) => ({ id: c.id, title: c.title, poster: c.main_picture?.medium })) }));
+        setSuggested((all) => ({ ...all, [kind]: unique.map((c) => ({ id: c.id, title: c.title, poster: artUrl(c.main_picture?.medium) })) }));
       });
     return () => {
       live = false;

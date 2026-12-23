@@ -14,6 +14,8 @@ from cachetools import TTLCache
 from rapidfuzz import fuzz
 
 from app.errors import ApiError
+from app.films import film_details
+from app.library import is_film_id
 from app.sharedcache import SharedCache
 from app.singleflight import SingleFlight
 
@@ -391,6 +393,8 @@ class MalClient:
         return raw
 
     async def details(self, anime_id: int) -> dict:
+        if is_film_id(anime_id):
+            return await film_details(anime_id)
         cached = self._details.get(anime_id)
         if cached is not None:
             return cached

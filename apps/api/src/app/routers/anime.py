@@ -9,7 +9,9 @@ from app import hls
 from app.choose import union_episodes
 from app.deps import CurrentSessionId, CurrentUser, Session, throttle
 from app.errors import ApiError
+from app.films import search_films, with_poster
 from app.ids import AnimeId
+from app.library import is_film_id
 from app.mal.client import MalClient, is_safe
 from app.mal.genres import GENRE_IDS, GENRES
 from app.models import SourceChoice
@@ -69,13 +71,19 @@ MIN_SEARCH_CHARS = 3
 
 @router.get("/search", response_model=AnimeListOut, dependencies=[throttle("search")])
 async def search(
-    request: Request, user: CurrentUser, q: Annotated[str, Query(min_length=1, max_length=100)]
+    request: Request,
+    user: CurrentUser,
+    sid: CurrentSessionId,
+    q: Annotated[str, Query(min_length=1, max_length=100)],
 ):
+    # The library's own films come first, and can be found with fewer letters.
+    viewer = hls.Viewer(str(user.id), str(sid))
+    mine = [with_poster(n, viewer) for n in await search_films(q)]
     # MyAnimeList answers 400 to a query under three characters, so don't ask it.
     if len(q.strip()) < MIN_SEARCH_CHARS:
-        return AnimeListOut(data=[])
+        return AnimeListOut(data=_cards(mine))
     result = await _mal(request).search(q.strip(), user.show_nsfw)
-    return AnimeListOut(data=_cards([i["node"] for i in result["data"]]))
+    return AnimeListOut(data=_cards([*mine, *(i["node"] for i in result["data"])]))
 
 
 @router.get("/top", response_model=AnimeListOut)
@@ -117,10 +125,13 @@ async def details(
     request: Request,
     anime_id: AnimeId,
     user: CurrentUser,
+    sid: CurrentSessionId,
     lang: Annotated[Literal["en", "pt"], Query()] = "en",
 ):
     mal = _mal(request)
     raw = await mal.visible_details(anime_id, user.show_nsfw)
+    if is_film_id(anime_id):
+        raw = with_poster(raw, hls.Viewer(str(user.id), str(sid)))
     synopsis, synopsis_lang = raw.get("synopsis"), "en" if raw.get("synopsis") else None
     synopses = request.app.state.pt_synopses
     if lang == "pt" and synopses is not None and (pt := await synopses.get(raw)):

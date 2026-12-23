@@ -1,5 +1,6 @@
 import type { components } from "@app/api-client";
 import { getLocale, getTranslations } from "next-intl/server";
+import { artUrl } from "@/lib/catalog";
 import type { ReactNode } from "react";
 
 import { HeroSplit } from "@/components/ui/HeroSplit";
@@ -42,7 +43,7 @@ export async function TitleHeader({ anime, badge, play, hint, list, art, comment
     label("airing", anime.status),
   ].filter(Boolean) as string[];
   const english = anime.alternative_titles?.en;
-  const poster = anime.main_picture?.large ?? anime.main_picture?.medium;
+  const poster = artUrl(anime.main_picture?.large ?? anime.main_picture?.medium);
 
   const info = (
     <>

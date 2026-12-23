@@ -44,6 +44,12 @@ def main() -> None:
     _out(cmd)
     cmd.add_argument("--manifest", type=Path, help="default: <folder>/moonroom.toml")
     cmd.add_argument("--mal-id", type=int)
+    cmd.add_argument(
+        "--film", action="store_true", default=None,
+        help="a film that isn't on MAL: one file, repackaged without re-encoding",
+    )  # fmt: skip
+    cmd.add_argument("--year", type=int)
+    cmd.add_argument("--synopsis")
     cmd.add_argument("--lang", choices=["sub", "dub"])
     cmd.add_argument("--title")
     cmd.add_argument("--default-subtitle", help='subtitle track title to start with, e.g. "Emmid"')
@@ -90,11 +96,16 @@ def _ingest(args: argparse.Namespace) -> None:
             "mal_id": args.mal_id,
             "lang": args.lang,
             "title": args.title,
+            "film": args.film,
+            "year": args.year,
+            "synopsis": args.synopsis,
             "default_subtitle": args.default_subtitle,
         },
     )
     if args.dry_run:
-        print(f"MAL {manifest.mal_id} ({manifest.lang}) {manifest.title or args.folder.name!r}")
+        kind = "film" if manifest.film else "MAL"
+        name = manifest.title or args.folder.name
+        print(f"{kind} {manifest.mal_id} ({manifest.lang}) {name!r}")
         for number, path in sorted(find_episodes(args.folder, manifest).items()):
             print(f"  {number:>4}  {path.name}")
         return

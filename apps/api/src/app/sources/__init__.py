@@ -2,6 +2,7 @@ import logging
 from pathlib import Path
 
 from app.config import get_settings
+from app.library import is_film_id
 from app.sources.base import VideoSource
 
 log = logging.getLogger(__name__)
@@ -67,3 +68,26 @@ def load_sources(names: list[str]) -> dict[str, VideoSource]:
         else:
             raise ValueError(f"Unknown video source: {name}")
     return sources
+
+
+def without_films(sources: dict[str, VideoSource]) -> dict[str, VideoSource]:
+    """Films from the local library exist nowhere else: keep the other sources from searching
+    for them."""
+    return {n: src if n == "local" else SkipFilms(src) for n, src in sources.items()}
+
+
+class SkipFilms:
+    """Wraps a source that can't have a title that is only in the local library."""
+
+    def __init__(self, source: VideoSource):
+        self._source = source
+        self.name = source.name
+
+    def __getattr__(self, attr: str):
+        return getattr(self._source, attr)
+
+    async def episodes(self, anime: dict, lang):
+        return None if is_film_id(anime["id"]) else await self._source.episodes(anime, lang)
+
+    async def stream(self, anime: dict, episode: int, lang):
+        return None if is_film_id(anime["id"]) else await self._source.stream(anime, episode, lang)

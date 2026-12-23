@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { artUrl } from "@/lib/catalog";
 import { cache } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
@@ -69,7 +70,7 @@ export default async function TvWatchPage({ params, searchParams }: Params) {
       title={anime.title}
       episodes={episodes}
       thumbnails={episodesResult?.data?.thumbnails ?? {}}
-      poster={anime.main_picture?.large ?? anime.main_picture?.medium ?? null}
+      poster={artUrl(anime.main_picture?.large ?? anime.main_picture?.medium ?? null)}
       lang={lang}
       startAt={startAt}
       audio={audio}

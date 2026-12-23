@@ -181,7 +181,14 @@ class HomeItem(BaseModel):
 
 class HomeRow(BaseModel):
     id: Literal[
-        "continue_watching", "my_list", "similar", "friends_popular", "seasonal", "top", "genre"
+        "continue_watching",
+        "my_list",
+        "films",
+        "similar",
+        "friends_popular",
+        "seasonal",
+        "top",
+        "genre",
     ]
     # Set on genre rows only: the MAL genre, named in English (the web translates it).
     genre: GenreOut | None = None

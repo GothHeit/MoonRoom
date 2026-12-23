@@ -48,7 +48,7 @@ from app.routers import (
 from app.sessions import SessionCheck
 from app.sharedcache import SharedCache
 from app.source_hints import new_source_hints
-from app.sources import load_sources
+from app.sources import load_sources, without_films
 
 log = logging.getLogger(__name__)
 
@@ -124,7 +124,7 @@ async def lifespan(app: FastAPI):
         app.state.probes = StreamProbes(http)
         app.state.watch = watch.WatchCaches()
         app.state.language_checks = LanguageChecks(app.state.shared_cache)
-        app.state.sources = load_sources(settings.video_source_names)
+        app.state.sources = without_films(load_sources(settings.video_source_names))
         app.state.pt_subtitles = None
         if settings.opensubtitles_user_agent:
             from app import extsubs

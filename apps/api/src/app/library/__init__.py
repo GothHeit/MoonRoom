@@ -13,6 +13,7 @@ so listing a title is one small read even when the library sits on a network sha
 can span several folders (see LOCAL_LIBRARY_DIRS); a title lives in one of them.
 """
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,29 @@ MASTER = "master.m3u8"
 FONTS_DIR = "fonts"
 FONT_INDEX = "fonts.json"
 THUMBNAIL = "thumb.jpg"
+POSTER = "poster.jpg"
+
+# Films and other titles that aren't on MyAnimeList get ids from this range, which MAL never
+# reaches and which still fits the database's int columns. They live in the library like any
+# other title (<root>/<id>/sub), with a poster and a few details in title.json.
+FILM_ID_BASE = 2_000_000_000
+FILM_ID_SPAN = 100_000_000
+
+
+def is_film_id(anime_id: int) -> bool:
+    return FILM_ID_BASE <= anime_id < FILM_ID_BASE + FILM_ID_SPAN
+
+
+def film_id(title: str) -> int:
+    """A stable id for a film, from its title, so converting it again lands in the same folder."""
+    digest = hashlib.sha1(title.strip().casefold().encode()).digest()
+    return FILM_ID_BASE + int.from_bytes(digest[:4], "big") % FILM_ID_SPAN
+
+
+def film_meta(manifest: Any) -> dict[str, Any]:
+    if not manifest.film:
+        return {}
+    return {"film": True, "year": manifest.year or None, "synopsis": manifest.synopsis or None}
 
 
 def title_dir(root: Path, mal_id: int, lang: str) -> Path:
@@ -53,10 +77,19 @@ def finished_episodes(title: Path) -> tuple[list[int], list[int]]:
     return done, [ep for ep in done if (title / str(ep) / THUMBNAIL).is_file()]
 
 
-def write_title(title: Path, name: str) -> None:
+def write_title(title: Path, name: str, extra: dict[str, Any] | None = None) -> None:
     """(Re)writes title.json from what is on disk. Written under a temporary name and renamed,
     so a reader never sees half a file."""
     episodes, thumbnails = finished_episodes(title)
     partial = title / f".{TITLE_META}.partial"
-    write_json(partial, {"title": name, "episodes": episodes, "thumbnails": thumbnails})
+    kept = read_json(title / TITLE_META) or {}
+    details = {
+        k: v
+        for k, v in {
+            **{k: kept.get(k) for k in ("film", "year", "synopsis")},
+            **(extra or {}),
+        }.items()
+        if v
+    }
+    write_json(partial, {"title": name, "episodes": episodes, "thumbnails": thumbnails, **details})
     partial.replace(title / TITLE_META)

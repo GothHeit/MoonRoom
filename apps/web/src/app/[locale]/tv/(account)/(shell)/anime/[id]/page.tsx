@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { artUrl } from "@/lib/catalog";
 import { getLocale, getTranslations, setRequestLocale } from "next-intl/server";
 import { errorCode } from "@app/api-client";
 import { cache, Suspense } from "react";
@@ -116,7 +117,7 @@ export default async function TvTitlePage({ params }: PageProps<"/[locale]/tv/an
       .join(", "),
   ].filter(Boolean) as string[];
   const english = anime.alternative_titles?.en;
-  const poster = anime.main_picture?.large ?? anime.main_picture?.medium;
+  const poster = artUrl(anime.main_picture?.large ?? anime.main_picture?.medium);
   const long = anime.title.length > 28;
 
   return (
@@ -162,7 +163,7 @@ export default async function TvTitlePage({ params }: PageProps<"/[locale]/tv/an
                 focusKey={`tv-related-${r.anime.id}`}
                 href={tvHref(animeHref(r.anime.id))}
                 title={r.anime.title}
-                image={r.anime.main_picture?.medium}
+                image={artUrl(r.anime.main_picture?.medium)}
                 caption={t.has(`relation.${r.relation_type}`) ? t(`relation.${r.relation_type}`) : r.relation_type_formatted}
                 seed={r.anime.id}
               />
@@ -177,7 +178,7 @@ export default async function TvTitlePage({ params }: PageProps<"/[locale]/tv/an
                 focusKey={`tv-recommended-${r.anime.id}`}
                 href={tvHref(animeHref(r.anime.id))}
                 title={r.anime.title}
-                image={r.anime.main_picture?.medium}
+                image={artUrl(r.anime.main_picture?.medium)}
                 seed={r.anime.id}
               />
             ))}
