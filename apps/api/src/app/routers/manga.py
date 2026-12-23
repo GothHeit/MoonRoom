@@ -68,6 +68,7 @@ PAGE_CACHE_CONTROL = "private, max-age=86400, immutable"
 CBZ_TYPE = "application/vnd.comicbook+zip"
 # Pages fetched at once while packing a chapter, and the longest chapter packed.
 EINK_FETCHES = 4
+MAX_EINK_PIECES = 1500  # pictures in the file: long strips make many from one page
 MAX_EINK_PAGES = 400
 # Chapters packed at once by the whole process (pages are held in memory while packing),
 # and how long a request waits for a free slot before it is told to come back later.
@@ -626,16 +627,23 @@ async def eink_chapter(
     referer = found.upstream_headers.get("Referer", "")
     gate = asyncio.Semaphore(EINK_FETCHES)
 
-    async def one(url: str) -> bytes:
+    made = 0
+
+    async def one(url: str) -> list[bytes]:
+        nonlocal made
         # Fetch and convert under the same gate, so at most EINK_FETCHES raw pages are held.
         async with gate:
             data = await _page_bytes(request, url, referer)
             try:
-                return await asyncio.to_thread(eink.eink_page, data, screen)
+                pieces = await asyncio.to_thread(eink.eink_page, data, screen)
             except eink.BadPage as exc:
                 raise ApiError(
                     502, "upstream_failed", "The page host sent a broken picture"
                 ) from exc
+        made += len(pieces)
+        if made > MAX_EINK_PIECES:
+            raise ApiError(413, "too_many_pages", "This chapter is too long to pack")
+        return pieces
 
     slots = _eink_slots(request)
     try:
@@ -648,9 +656,15 @@ async def eink_chapter(
             headers={"Retry-After": str(EINK_RETRY_AFTER)},
         ) from None
     try:
-        pages = await asyncio.gather(*(one(url) for url in found.urls))
+        # A task group, not gather: when one page fails the others are cancelled at once
+        # instead of being fetched and converted for a chapter nobody will get.
+        async with asyncio.TaskGroup() as group:
+            tasks = [group.create_task(one(url)) for url in found.urls]
+    except ExceptionGroup as group_error:
+        raise group_error.exceptions[0] from None
     finally:
         slots.release()
+    pages = [piece for task in tasks for piece in task.result()]
     number = chapter.number if chapter else ""
     info = eink.ChapterInfo(
         series=manga.get("title") or "",
