@@ -48,7 +48,8 @@ def test_a_spread_is_turned_to_fill_a_portrait_screen_unless_asked_not_to():
 def test_transparency_is_paper_and_small_scans_grow_only_so_far():
     clear = picture((100, 150), "RGBA", (0, 0, 0, 0), "PNG")
     page = opened(eink.eink_page(clear, KINDLE))
-    assert page.getpixel((50, 50)) > 240  # white, not black
+    corner = page.getpixel((50, 50))
+    assert isinstance(corner, int) and corner > 240  # white, not black
     assert page.size == (200, 300)  # at most twice as big
 
 
