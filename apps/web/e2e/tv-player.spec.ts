@@ -73,7 +73,8 @@ test("seeks with the arrows once the presses stop", async ({ page }) => {
 });
 
 test("picks subtitles from the side panel and Back returns to the button", async ({ page }) => {
-  await signIn(page);
+  // Its own account: other tests save a subtitle choice on the usual one.
+  await signIn(page, "en", "linked");
   await page.goto("/en/tv/watch/stub/14/1");
   await expect(video(page).locator("track")).toHaveCount(2);
   await focusControl(page, "Subtitles");

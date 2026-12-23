@@ -50,11 +50,14 @@ export function useSubtitles(tracks: Track[], savedLang: string | null, savedSty
     setPicked({ tracks, index });
   }
 
+  /** Starts from this language on the next stream, without saving it. */
+  const startOn = setPreference;
+
   function changeStyle(next: SubtitleStyle) {
     setStyle(next);
     // Best effort, like the subtitle language: the look still applies to this episode.
     void api.PUT("/watch/preferences", { body: next }).catch(() => undefined);
   }
 
-  return { selected, styled, onAssFail, chooseTrack, showTrack, style, changeStyle };
+  return { selected, styled, onAssFail, chooseTrack, showTrack, startOn, style, changeStyle };
 }

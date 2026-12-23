@@ -3040,6 +3040,11 @@ export interface components {
              * @enum {string}
              */
             language: "pt" | "en";
+            /**
+             * Partial
+             * @default false
+             */
+            partial: boolean;
             /** Resolution */
             resolution?: number | null;
             /** Source */

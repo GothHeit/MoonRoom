@@ -23,6 +23,7 @@ const video = (over: Partial<VideoState>): VideoState => ({
   paused: false,
   playbackRate: 1,
   seeking: false,
+  ended: false,
   wireless: false,
   ...over,
 });
@@ -73,6 +74,13 @@ describe("correction", () => {
     const fix = correction(playing, video({ currentTime: 10, paused: true }), AT + 2000, { ...timing, seekCost: 0.2 });
     expect(fix?.play).toBe(true);
     expect(fix?.seekTo).toBeCloseTo(102.2);
+  });
+
+  it("leaves a finished player alone, until the room moves back", () => {
+    const finished = video({ currentTime: 104, paused: true, ended: true });
+    expect(correction(playing, finished, AT + 3800, timing)).toBeNull();
+    expect(correction(playing, finished, AT + 60_000, timing)).toBeNull();
+    expect(correction({ ...playing, position: 0 }, finished, AT + 1000, timing)).toMatchObject({ seekTo: 1, play: true });
   });
 
   it("catches up a little drift by speed, never past the limit, and ahead slows down", () => {

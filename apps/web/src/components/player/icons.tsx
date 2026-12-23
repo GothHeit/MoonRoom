@@ -21,14 +21,14 @@ const PATHS = {
 
 export type PlayerIconName = keyof typeof PATHS;
 
-export function PlayerIcon({ name }: { name: PlayerIconName }) {
+export function PlayerIcon({ name, size = 24 }: { name: PlayerIconName; size?: number }) {
   const filled = name === "play" || name === "rewind" || name === "forward";
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
-      width="24"
-      height="24"
+      width={size}
+      height={size}
       fill={filled ? "currentColor" : "none"}
       stroke="currentColor"
       strokeWidth={name === "pause" ? 3.5 : 2}

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { pickStream } from "./pick-stream";
+import { onwardStream, pickStream } from "./pick-stream";
 
 const lists: Record<string, number[]> = {
   "auto-sub": [1, 2],
@@ -12,6 +12,13 @@ const episodesOf = vi.fn(async ({ source, lang }: { source: string; lang: string
   const episodes = lists[`${source}-${lang}`];
   if (!episodes) throw new Error("down");
   return { episodes };
+});
+
+describe("onwardStream", () => {
+  it("keeps a source picked by hand, and goes automatic after a language pick", () => {
+    expect(onwardStream({ source: "zoko", lang: "dub" }, undefined)).toEqual({ source: "zoko", lang: "dub" });
+    expect(onwardStream({ source: "animefire", lang: "dub" }, "pt")).toEqual({ source: "auto", lang: "sub" });
+  });
 });
 
 describe("pickStream", () => {

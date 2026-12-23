@@ -1830,6 +1830,11 @@
             "title": "Language",
             "type": "string"
           },
+          "partial": {
+            "default": false,
+            "title": "Partial",
+            "type": "boolean"
+          },
           "resolution": {
             "anyOf": [
               {

@@ -6,6 +6,15 @@ type Found = { sources: string[]; choice?: StreamChoice | null };
 export const AUTO_SOURCE = "auto";
 
 /**
+ * What the episode after this one is asked for. A language picked from the Language menu puts the
+ * source that has it in the address (with its `audio`), but that source may lack the next
+ * episode: the automatic choice finds the language wherever it is.
+ */
+export function onwardStream(playing: StreamChoice, audio: string | undefined): StreamChoice {
+  return audio === undefined ? playing : { source: AUTO_SOURCE, lang: "sub" };
+}
+
+/**
  * Where to play a title from: the source and sub/dub the user picked in the player, else the
  * automatic choice (the API picks the best version of each episode) when any source has the title. A pick that lists no episodes (its dub was taken
  * down, or the source is failing right now) falls through to the default, but stays saved.

@@ -47,7 +47,7 @@ function simulate(opts: { players: number; seconds: number; events?: { at: numbe
     speedError: (rand() * 2 - 1) * 0.002,
     seekMs: 100 + rand() * 250,
     startMs: 20 + rand() * 80,
-    video: { currentTime: 0, paused: true, playbackRate: 1, seeking: false, wireless: false },
+    video: { currentTime: 0, paused: true, playbackRate: 1, seeking: false, ended: false, wireless: false },
     playback: { playing: false, position: 0, at: 0, version: 0 },
     busyUntil: 0,
     pendingSeek: null,

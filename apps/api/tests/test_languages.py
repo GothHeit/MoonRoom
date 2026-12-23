@@ -6,6 +6,7 @@ import pytest
 import respx
 
 from app import hls
+from app.extsubs import _PENDING
 from app.languages import LanguageChecks, choose, fits
 from app.main import app as fastapi_app
 from app.mal.client import API_BASE
@@ -55,11 +56,13 @@ class Source:
 
 
 class Probes:
-    """Masters by host; hosts in `refused` serve the playlist but not the picture."""
+    """Masters by host; hosts in `refused` serve the playlist but not the picture, and those in
+    `unsure` don't answer for it."""
 
-    def __init__(self, masters, refused=()):
+    def __init__(self, masters, refused=(), unsure=()):
         self._masters = masters
         self._refused = refused
+        self._unsure = unsure
 
     def _host(self, url):
         return url.split("/")[2].split(".")[0]
@@ -68,6 +71,8 @@ class Probes:
         return self._host(stream.url) in self._masters
 
     async def plays(self, stream):
+        if self._host(stream.url) in self._unsure:
+            return None
         return self._host(stream.url) not in self._refused
 
     def peek(self, url, referer):
@@ -90,8 +95,8 @@ async def menu(sources, masters, prefs=None, refused=()):
     checks = LanguageChecks(SharedCache())
     table: Any = {s.name: s for s in sources}
     probes: Any = Probes(masters, refused)
-    found = await checks.choices(table, probes, ANIME, 1, prefs or Prefs())
-    return {(c.language, c.kind): (c.state, c.source, c.lang) for c in found}
+    found = await checks.menu(table, probes, ANIME, 1, prefs or Prefs())
+    return {(c.language, c.kind): (c.state, c.source, c.lang) for c in found.choices}
 
 
 async def test_every_language_gets_its_best_working_source() -> None:
@@ -134,8 +139,8 @@ async def test_answers_are_cached() -> None:
     checks = LanguageChecks(SharedCache())
     table: Any = {"zoko": zoko}
     probes: Any = Probes({"zoko": MASTER_720})
-    await checks.choices(table, probes, ANIME, 1, Prefs())
-    await checks.choices(table, probes, ANIME, 1, Prefs())
+    await checks.menu(table, probes, ANIME, 1, Prefs())
+    await checks.menu(table, probes, ANIME, 1, Prefs())
     # Sub and dub, once.
     assert zoko.calls == 2
 
@@ -145,7 +150,7 @@ async def test_one_check_at_a_time_per_episode() -> None:
     checks = LanguageChecks(SharedCache())
     table: Any = {"zoko": zoko}
     probes: Any = Probes({"zoko": MASTER_720})
-    await asyncio.gather(*(checks.choices(table, probes, ANIME, 1, Prefs()) for _ in range(4)))
+    await asyncio.gather(*(checks.menu(table, probes, ANIME, 1, Prefs()) for _ in range(4)))
     assert zoko.calls == 2
 
 
@@ -154,6 +159,62 @@ async def test_a_failing_source_is_left_out() -> None:
         [Source("broken", fail=True), Source("zoko", **en_subs())], {"zoko": MASTER_720}
     )
     assert found[("en", "sub")] == ("ready", "zoko", "sub")
+
+
+async def test_a_video_that_could_not_be_checked_is_marked_and_loses_to_one_that_plays() -> None:
+    sources: Any = {
+        "slow": Source("slow", **en_subs()),
+        "zoko": Source("zoko", langs=("dub",), traits=Traits(None, "en")),
+    }
+    probes: Any = Probes({"slow": MASTER_DUBS, "zoko": MASTER_720}, unsure=("slow",))
+    found = await LanguageChecks(SharedCache()).menu(sources, probes, ANIME, 1, Prefs())
+    states = {(c.language, c.kind): (c.state, c.source) for c in found.choices}
+    assert states[("en", "sub")] == ("unverified", "slow")
+    assert states[("en", "dub")] == ("ready", "zoko")
+    assert found.partial
+
+    # A checked version wins, even a less sharp one.
+    sources["plain"] = Source("plain", **en_subs())
+    probes = Probes({"slow": MASTER_DUBS, "plain": MASTER_720}, unsure=("slow",))
+    found = await LanguageChecks(SharedCache()).menu(sources, probes, ANIME, 1, Prefs())
+    states = {(c.language, c.kind): (c.state, c.source) for c in found.choices}
+    assert states[("en", "sub")] == ("ready", "plain")
+
+
+async def test_only_the_source_that_failed_is_asked_again(monkeypatch) -> None:
+    monkeypatch.setattr("app.languages.PARTIAL_TTL", 0.01)
+    broken, zoko = Source("broken", fail=True), Source("zoko", **en_subs())
+    checks = LanguageChecks(SharedCache())
+    table: Any = {"broken": broken, "zoko": zoko}
+    probes: Any = Probes({"zoko": MASTER_720, "broken": MASTER_720})
+    assert (await checks.menu(table, probes, ANIME, 1, Prefs())).partial
+    await asyncio.sleep(0.05)
+    broken._fail = False
+    assert not (await checks.menu(table, probes, ANIME, 1, Prefs())).partial
+    assert (broken.calls, zoko.calls) == (4, 2)
+
+
+async def test_subtitles_still_being_looked_up_leave_the_answer_partial(monkeypatch) -> None:
+    monkeypatch.setattr("app.languages.LOOKING_TTL", 0.01)
+
+    class Looking(Source):
+        found = False
+
+        async def stream(self, anime, episode, lang):
+            if not self.found and (pending := _PENDING.get()) is not None:
+                pending.append(self.name)
+            return await super().stream(anime, episode, lang)
+
+    zoko = Looking("zoko", **en_subs())
+    checks = LanguageChecks(SharedCache())
+    table: Any = {"zoko": zoko}
+    probes: Any = Probes({"zoko": MASTER_720})
+    first = await checks.menu(table, probes, ANIME, 1, Prefs())
+    assert first.partial and first.choices[0].state == "none"
+    await asyncio.sleep(0.05)
+    zoko.found, zoko._stream = True, pt_subs()
+    second = await checks.menu(table, probes, ANIME, 1, Prefs())
+    assert not second.partial and second.choices[0].state == "ready"
 
 
 def test_dub_fits_by_audio_and_sub_needs_the_original_audio() -> None:

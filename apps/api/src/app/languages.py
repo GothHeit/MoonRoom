@@ -6,10 +6,12 @@ enabled source is asked for its subbed and dubbed copy of the episode and each c
 the way playing it would: the master playlist must load, and the first piece of the picture must
 come back (a host that lists a file but refuses its segments fails here, not in the player).
 
-What each source offers doesn't depend on who asks, so the offers are kept in the shared cache:
-half an hour when every source answered, two minutes when one failed (it may be back soon). Only
-one check of an episode runs at a time, and each source gets at most a couple of requests at once
-from these checks, so opening a title doesn't fire a burst at every site.
+What each source offers doesn't depend on who asks, so the offers are kept in the shared cache,
+one entry per source: half an hour when it answered fully, two minutes when it failed or its video
+couldn't be checked, seconds while its pt-BR subtitles are still being looked up. A slow source is
+asked again on its own, without the others. Only one check of an episode runs at a time, and each
+source gets at most a couple of requests at once from these checks, so opening a title doesn't
+fire a burst at every site.
 
 Which offer wins a choice does depend on the viewer (soft subtitles first, a quality limit), so
 that is worked out per request from the cached offers with the same ranking as playback.
@@ -41,15 +43,17 @@ CHOICES: tuple[tuple[Language, Lang], ...] = (
     ("en", "sub"),
     ("en", "dub"),
 )
-# How long a complete answer is kept, and one where some source failed.
+# How long a source's complete answer is kept, one that failed or couldn't be checked, and one
+# still missing the pt-BR subtitles being looked up.
 OFFERS_TTL = 1800
 PARTIAL_TTL = 120
+LOOKING_TTL = 15
 # The longest a check waits for slow sources; what hasn't answered by then counts as failed.
 CHECK_DEADLINE = 12.0
 # Requests at once to one source from these checks.
 PER_SOURCE = 2
 # Versioned: a change to what is stored gets a new name, so old entries are never misread.
-NAMESPACE = "episode-offers-v2"
+NAMESPACE = "episode-offers-v3"
 
 
 @dataclass(frozen=True)
@@ -61,6 +65,13 @@ class Choice:
     source: str | None = None
     lang: Lang | None = None
     resolution: int | None = None
+
+
+@dataclass(frozen=True)
+class Menu:
+    choices: list[Choice]
+    # Some source hadn't fully answered, so asking again soon may find more.
+    partial: bool
 
 
 def _encode(offer: Offer) -> dict:
@@ -129,39 +140,54 @@ class LanguageChecks:
         self._gates: defaultdict[str, asyncio.Semaphore] = defaultdict(
             lambda: asyncio.Semaphore(PER_SOURCE)
         )
-        self._flights: SingleFlight[tuple[int, int], list[dict]] = SingleFlight()
+        self._flights: SingleFlight[tuple[int, int], dict[str, dict]] = SingleFlight()
 
-    async def choices(
+    async def menu(
         self,
         sources: dict[str, VideoSource],
         probes: StreamProbes,
         anime: dict,
         episode: int,
         prefs: Prefs,
-    ) -> list[Choice]:
-        return choose(await self.offers(sources, probes, anime, episode), prefs)
-
-    async def offers(
-        self, sources: dict[str, VideoSource], probes: StreamProbes, anime: dict, episode: int
-    ) -> list[Offer]:
-        """Every version of the episode that plays, from the cache when it has them. A source
-        disabled since they were cached is left out; the rest take their current order."""
+    ) -> Menu:
+        """The best version of every choice for this viewer. A source disabled since it was
+        cached is left out; the rest take their current order."""
         key = (int(anime["id"]), episode)
-        stored = await self._cache.get(NAMESPACE, list(key))
-        if stored is None:
-            stored = await self._flights.run(
-                key, lambda: self._check(sources, probes, anime, episode)
+        answers = await self._flights.run(
+            key, lambda: self._answers(sources, probes, anime, episode)
+        )
+        known = [(order, answers[name]) for order, name in enumerate(sources) if name in answers]
+        offers = [_decode(o, order) for order, answer in known for o in answer["offers"]]
+        return Menu(choose(offers, prefs), any(answer["partial"] for _, answer in known))
+
+    async def _answers(
+        self, sources: dict[str, VideoSource], probes: StreamProbes, anime: dict, episode: int
+    ) -> dict[str, dict]:
+        """What each source offers, asking only those with no answer in the cache."""
+        names = list(sources)
+        keys = {name: [int(anime["id"]), episode, name] for name in names}
+        cached = await asyncio.gather(*(self._cache.get(NAMESPACE, keys[n]) for n in names))
+        answers = {name: hit for name, hit in zip(names, cached, strict=True) if hit is not None}
+        missing = {name: src for name, src in sources.items() if name not in answers}
+        if missing:
+            checked = await self._check(missing, probes, anime, episode)
+            await asyncio.gather(
+                *(
+                    self._cache.set(NAMESPACE, keys[name], answer, ttl)
+                    for name, (answer, ttl) in checked.items()
+                )
             )
-        order = {name: index for index, name in enumerate(sources)}
-        return [_decode(o, order[o["source"]]) for o in stored if o["source"] in order]
+            answers |= {name: answer for name, (answer, _) in checked.items()}
+        return answers
 
     async def _check(
         self, sources: dict[str, VideoSource], probes: StreamProbes, anime: dict, episode: int
-    ) -> list[dict]:
-        failed = False
+    ) -> dict[str, tuple[dict, float]]:
+        """Asks these sources, and says how long to keep each answer."""
+        # Sources whose answer may be different in a minute.
+        unsure: set[str] = set()
 
         async def one(name: str, order: int, lang: Lang) -> Offer | None:
-            nonlocal failed
             async with self._gates[name]:
                 try:
                     found = await probe_offer(
@@ -175,7 +201,7 @@ class LanguageChecks:
                         episode,
                         exc,
                     )
-                    failed = True
+                    unsure.add(name)
                     return None
                 if found is None:
                     return None
@@ -189,28 +215,33 @@ class LanguageChecks:
                     episode,
                 )
                 return None
+            if plays is None:
+                # The host couldn't tell (slow or erroring): offered, but not as one that works.
+                unsure.add(name)
+                return replace(found.offer, verified=False)
             return found.offer
 
-        # A pt-BR subtitle lookup still running makes the answer partial: the track may be
-        # there on the next check.
+        # Sources whose pt-BR subtitle lookup is still running: the track may be there on the
+        # next check.
         with noting_pending() as looking:
-            tasks = [
-                asyncio.create_task(one(name, order, lang))
+            tasks = {
+                asyncio.create_task(one(name, order, lang)): name
                 for order, name in enumerate(sources)
                 for lang in ("sub", "dub")
-            ]
-        done, pending = await asyncio.wait(tasks, timeout=CHECK_DEADLINE)
-        for task in pending:
+            }
+        done, late = await asyncio.wait(tasks, timeout=CHECK_DEADLINE)
+        for task in late:
             task.cancel()
-        if pending:
-            failed = True
-            await asyncio.gather(*pending, return_exceptions=True)
-        offers = [o for task in done if (o := task.result()) is not None]
-        stored = [_encode(o) for o in offers]
-        await self._cache.set(
-            NAMESPACE,
-            [int(anime["id"]), episode],
-            stored,
-            PARTIAL_TTL if failed or looking else OFFERS_TTL,
-        )
-        return stored
+            unsure.add(tasks[task])
+        if late:
+            await asyncio.gather(*late, return_exceptions=True)
+        offers: dict[str, list[dict]] = {name: [] for name in sources}
+        for task, name in tasks.items():
+            if task in done and (offer := task.result()) is not None:
+                offers[name].append(_encode(offer))
+        kept: dict[str, tuple[dict, float]] = {}
+        for name in sources:
+            # Looking first: it is the one likely to change within seconds.
+            ttl = LOOKING_TTL if name in looking else PARTIAL_TTL if name in unsure else OFFERS_TTL
+            kept[name] = ({"offers": offers[name], "partial": ttl != OFFERS_TTL}, ttl)
+        return kept

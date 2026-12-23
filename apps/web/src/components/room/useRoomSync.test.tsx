@@ -58,7 +58,7 @@ describe("useRoomSync", () => {
   afterEach(() => vi.useRealTimers());
 
   it("never sends its own slow jump to the room as the viewer's seek", () => {
-    const video: VideoState = { currentTime: 10, paused: false, playbackRate: 1, seeking: false, wireless: false };
+    const video: VideoState = { currentTime: 10, paused: false, playbackRate: 1, seeking: false, ended: false, wireless: false };
     const { hook, send, controls } = setup(video);
     expect(controls.seek).toHaveBeenCalledTimes(1);
     // The jump takes 2.5 s to land on a slow network; the room has moved on meanwhile.
@@ -69,7 +69,7 @@ describe("useRoomSync", () => {
   });
 
   it("still sends a seek the viewer makes", () => {
-    const video: VideoState = { currentTime: 21, paused: false, playbackRate: 1, seeking: false, wireless: false };
+    const video: VideoState = { currentTime: 21, paused: false, playbackRate: 1, seeking: false, ended: false, wireless: false };
     const { hook, send } = setup(video);
     act(() => vi.setSystemTime(NOW + 1000));
     video.currentTime = 300;
@@ -78,7 +78,7 @@ describe("useRoomSync", () => {
   });
 
   it("doesn't steer until the clock has been measured", () => {
-    const video: VideoState = { currentTime: 10, paused: false, playbackRate: 1, seeking: false, wireless: false };
+    const video: VideoState = { currentTime: 10, paused: false, playbackRate: 1, seeking: false, ended: false, wireless: false };
     const { controls } = setup(video, false);
     act(() => vi.advanceTimersByTime(1000));
     expect(controls.seek).not.toHaveBeenCalled();
@@ -86,7 +86,7 @@ describe("useRoomSync", () => {
   });
 
   it("tells the room where it is now and then, and trims its clock toward the group", async () => {
-    const video: VideoState = { currentTime: 21, paused: false, playbackRate: 1, seeking: false, wireless: false };
+    const video: VideoState = { currentTime: 21, paused: false, playbackRate: 1, seeking: false, ended: false, wireless: false };
     const { report, setTrim } = setup(video, true, 0.2);
     await playFor(video, PEER_REPORT_MS);
     expect(report).toHaveBeenCalledTimes(1);
@@ -95,14 +95,14 @@ describe("useRoomSync", () => {
   });
 
   it("does not report while paused", async () => {
-    const paused: VideoState = { currentTime: 21, paused: true, playbackRate: 1, seeking: false, wireless: false };
+    const paused: VideoState = { currentTime: 21, paused: true, playbackRate: 1, seeking: false, ended: false, wireless: false };
     const a = setup(paused, true, 0.2);
     await playFor(paused, PEER_REPORT_MS);
     expect(a.report).not.toHaveBeenCalled();
   });
 
   it("does nothing with an answer of null, as when it is alone in the room", async () => {
-    const playing: VideoState = { currentTime: 21, paused: false, playbackRate: 1, seeking: false, wireless: false };
+    const playing: VideoState = { currentTime: 21, paused: false, playbackRate: 1, seeking: false, ended: false, wireless: false };
     const b = setup(playing, true, null);
     await playFor(playing, PEER_REPORT_MS);
     expect(b.report).toHaveBeenCalled();

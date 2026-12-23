@@ -1,6 +1,7 @@
 import asyncio
 import gzip
 import random
+from typing import Any
 
 import httpx
 import pytest
@@ -23,6 +24,7 @@ from app.extsubs import (
 )
 from app.main import app as fastapi_app
 from app.mal.client import API_BASE
+from app.ranking import Prefs
 from app.sharedcache import SharedCache
 from app.sources.base import EpisodeList, Stream, Subtitle, Traits
 from tests.conftest import make_user
@@ -614,10 +616,12 @@ async def test_episode_offers_are_kept_briefly_while_a_lookup_runs(monkeypatch) 
         sources = with_portuguese_subtitles({"zoko": Plain("zoko", subtitles=english)}, pt)
         checks = languages.LanguageChecks(Cache(""))
         anime = {**ANIME, "num_episodes": 2}
-        await checks.offers(sources, Probes({"zoko": MASTER_720}), anime, 1)  # type: ignore[arg-type]
+        probes: Any = Probes({"zoko": MASTER_720})
+        found = await checks.menu(sources, probes, anime, 1, Prefs())
         for task in pt._tasks:
             task.cancel()
-    assert saved == [languages.PARTIAL_TTL]
+    assert saved == [languages.LOOKING_TTL]
+    assert found.partial
 
 
 def test_a_recap_the_copy_lacks_does_not_pile_up_at_the_start() -> None:

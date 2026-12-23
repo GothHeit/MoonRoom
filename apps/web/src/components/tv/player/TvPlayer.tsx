@@ -23,7 +23,7 @@ import { useFollowFallback } from "@/components/room/useFollowFallback";
 import { useRoomSync, type RoomBinding } from "@/components/room/useRoomSync";
 import { useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/api";
-import { AUTO_SOURCE } from "@/lib/pick-stream";
+import { AUTO_SOURCE, onwardStream } from "@/lib/pick-stream";
 import { warmPlayback } from "@/lib/warm-playback";
 import { watchHref, type Lang, type StreamChoice } from "@/lib/watch-target";
 
@@ -133,7 +133,7 @@ export function TvPlayer(props: Props) {
       read: () => {
         const v = video.current;
         if (!v || v.readyState < 1) return null;
-        return { currentTime: v.currentTime, paused: v.paused, playbackRate: v.playbackRate, seeking: v.seeking, wireless: false };
+        return { currentTime: v.currentTime, paused: v.paused, playbackRate: v.playbackRate, seeking: v.seeking, ended: v.ended, wireless: false };
       },
       seek: (seconds) => {
         if (video.current) video.current.currentTime = seconds;
@@ -168,13 +168,14 @@ export function TvPlayer(props: Props) {
   const titleHref = tvHref(`/anime/${animeId}`);
 
   const next = episodes.find((e) => e > episode);
+  const { source: nextSource, lang: nextLang } = onwardStream({ source, lang }, props.audio);
   const nearEnd = next !== undefined && duration > 0 && current > Math.max(duration - WARM_NEXT_SECONDS, duration / 2);
   useEffect(() => {
     if (nearEnd && next !== undefined) {
-      warmPlayback(source, animeId, next, lang);
+      warmPlayback(nextSource, animeId, next, nextLang);
       if (!room) warmLanguages(animeId, next);
     }
-  }, [nearEnd, source, animeId, next, lang, room]);
+  }, [nearEnd, nextSource, animeId, next, nextLang, room]);
   const { save, onTime } = useProgressSaver(video, animeId, episode);
 
   // Wide art and the next episode's still and title for the end screen, asked for near the end.
@@ -238,8 +239,8 @@ export function TvPlayer(props: Props) {
     if (next === undefined) return;
     // In a room the next episode is a vote, and the room moves everyone together.
     if (room) void room.pickEpisode(next);
-    else router.replace(tvHref(watchHref(source, animeId, next, lang)));
-  }, [next, router, source, animeId, lang, room]);
+    else router.replace(tvHref(watchHref(nextSource, animeId, next, nextLang)));
+  }, [next, router, nextSource, animeId, nextLang, room]);
 
   useEffect(() => {
     if (countdown === null) return;
@@ -285,6 +286,11 @@ export function TvPlayer(props: Props) {
     showSubtitle: subtitles.showTrack,
     position: () => video.current?.currentTime ?? current,
     reload: (href) => router.replace(tvHref(href)),
+    asked: { source, lang, audio: props.audio, subs: subtitleLang },
+    restart: (subs) => {
+      subtitles.startOn(subs);
+      retry();
+    },
     onPicked: () => setPanel(null),
   });
 

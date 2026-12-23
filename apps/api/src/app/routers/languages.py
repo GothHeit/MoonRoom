@@ -24,6 +24,8 @@ class LanguageOut(BaseModel):
     source: str | None = None
     lang: Lang | None = None
     resolution: int | None = None
+    # Same on every choice: some source hadn't fully answered, so asking again soon may find more.
+    partial: bool = False
 
 
 @router.get(
@@ -43,5 +45,5 @@ async def languages(
     await session.commit()  # checking can take seconds: don't hold a connection
     checks: LanguageChecks = request.app.state.language_checks
     state = request.app.state
-    found = await checks.choices(state.sources, state.probes, anime, episode, prefs)
-    return [LanguageOut(**vars(choice)) for choice in found]
+    menu = await checks.menu(state.sources, state.probes, anime, episode, prefs)
+    return [LanguageOut(**vars(choice), partial=menu.partial) for choice in menu.choices]

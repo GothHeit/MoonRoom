@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { Link, useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/api";
-import { AUTO_SOURCE } from "@/lib/pick-stream";
+import { AUTO_SOURCE, onwardStream } from "@/lib/pick-stream";
 import { warmPlayback } from "@/lib/warm-playback";
 import { watchHref, type Lang, type StreamChoice } from "@/lib/watch-target";
 
@@ -18,7 +18,7 @@ import { recentFollow, useFollowFallback } from "@/components/room/useFollowFall
 import { useRoomSync, type RoomBinding } from "@/components/room/useRoomSync";
 
 import { useAutoNext } from "./autoNext";
-import { ControlBar, fade, iconButton } from "./ControlBar";
+import { CenterControls, ControlBar, fade, iconButton } from "./ControlBar";
 import { DroppedPrompt } from "./DroppedPrompt";
 import { EndCard } from "./EndCard";
 import { ErrorPanel, errorKey } from "./ErrorPanel";
@@ -75,6 +75,9 @@ const WARM_NEXT_SECONDS = 180;
 // Captions keep clear of it in both places, so the two never share a line.
 const SKIP_REST = "max(1.5rem, env(safe-area-inset-bottom))";
 const SKIP_CAPTIONS = { resting: `calc(${SKIP_REST} + 3.5rem)`, controls: `calc(${SKIP_REST} + 9rem)` };
+// Room for the controls under the captions; a phone held sideways has less to give, and its play
+// button sits right above.
+const CAPTIONS_CLEAR = "var(--captions-clear, 9rem)";
 
 export function Player(props: Props) {
   const { source, animeId, episode, title, episodes, lang, startAt, subtitleLang, room, showSkips } = props;
@@ -164,15 +167,16 @@ export function Player(props: Props) {
   };
 
   const next = episodes.find((e) => e > episode);
+  const { source: nextSource, lang: nextLang } = onwardStream({ source, lang }, props.audio);
   // Near the end, have the API resolve the next episode so pressing next (or auto-next) is quick.
   const nearEnd = next !== undefined && duration > 0 && current > Math.max(duration - WARM_NEXT_SECONDS, duration / 2);
   useEffect(() => {
     if (nearEnd && next !== undefined) {
-      warmPlayback(source, animeId, next, lang);
+      warmPlayback(nextSource, animeId, next, nextLang);
       // Rooms keep their own source menu for now.
       if (!room) warmLanguages(animeId, next);
     }
-  }, [nearEnd, source, animeId, next, lang, room]);
+  }, [nearEnd, nextSource, animeId, next, nextLang, room]);
   const backHref = `/anime/${animeId}`;
   const dropped = useDroppedPrompt(animeId);
   const { save, onTime } = useProgressSaver(video, animeId, episode, dropped.check);
@@ -183,7 +187,7 @@ export function Player(props: Props) {
         if (!v || v.readyState < 1) return null;
         const wireless = (v as HTMLVideoElement & { webkitCurrentPlaybackTargetIsWireless?: boolean })
           .webkitCurrentPlaybackTargetIsWireless;
-        return { currentTime: v.currentTime, paused: v.paused, playbackRate: v.playbackRate, seeking: v.seeking, wireless: wireless === true };
+        return { currentTime: v.currentTime, paused: v.paused, playbackRate: v.playbackRate, seeking: v.seeking, ended: v.ended, wireless: wireless === true };
       },
       seek: (seconds) => {
         if (video.current) video.current.currentTime = seconds;
@@ -229,6 +233,11 @@ export function Player(props: Props) {
     showSubtitle: subtitles.showTrack,
     position: () => video.current?.currentTime ?? current,
     reload: (href) => router.replace(href),
+    asked: { source, lang, audio: props.audio, subs: subtitleLang },
+    restart: (subs) => {
+      subtitles.startOn(subs);
+      retry();
+    },
     onPicked: () => setSettingsOpen(false),
   });
 
@@ -247,8 +256,8 @@ export function Player(props: Props) {
     if (next === undefined) return;
     // In a room the next episode is a vote, and the room moves everyone together.
     if (room) void room.pickEpisode(next);
-    else router.push(watchHref(source, animeId, next, lang));
-  }, [next, router, source, animeId, lang, room]);
+    else router.push(watchHref(nextSource, animeId, next, nextLang));
+  }, [next, router, nextSource, animeId, nextLang, room]);
 
   useEffect(() => {
     if (countdown === null) return;
@@ -260,6 +269,9 @@ export function Player(props: Props) {
     return () => clearTimeout(id);
   }, [countdown, goNext]);
 
+  // What the last press on the picture came from: a finger shows and hides the controls, a mouse
+  // plays and pauses.
+  const touched = useRef(false);
   const poke = useCallback(() => {
     setActive(true);
     clearTimeout(hideTimer.current);
@@ -336,14 +348,26 @@ export function Player(props: Props) {
   const shown = active || !playing || ended || settingsOpen || error !== null;
   const skipOffered = skip !== undefined && !error && !ended && !settingsOpen;
 
+  // A room with its panel open: upright, the video is only a strip above it.
+  const strip = room?.frame !== undefined;
+
+  function onPictureClick() {
+    if (!touched.current) return togglePlay();
+    if (!shown) return poke();
+    clearTimeout(hideTimer.current);
+    setActive(false);
+  }
+
   return (
     <div
       ref={stage}
       role="region"
       aria-label={t("region")}
-      onMouseMove={poke}
-      onTouchStart={poke}
-      className={`fixed z-[60] bg-black text-fg ${room?.frame ?? "inset-0"} ${shown ? "" : "cursor-none"}`}
+      // Not onMouseMove: a tap sends one too, just before its click.
+      onPointerMove={(e) => e.pointerType === "mouse" && poke()}
+      // A finger on the controls keeps them up; while they are hidden, the tap itself shows them.
+      onTouchStart={() => shown && poke()}
+      className={`fixed z-[60] bg-black text-fg short:[--captions-clear:6.25rem] ${room?.frame ?? "inset-0"} ${shown ? "" : "cursor-none"}`}
     >
       <video
         ref={video}
@@ -351,7 +375,10 @@ export function Player(props: Props) {
         autoPlay={!room}
         playsInline
         x-webkit-airplay="allow"
-        onClick={togglePlay}
+        onPointerDown={(e) => {
+          touched.current = e.pointerType === "touch";
+        }}
+        onClick={onPictureClick}
         onDoubleClick={toggleFullscreen}
         onLoadedMetadata={onLoadedMetadata}
         onDurationChange={() => video.current && setDuration(video.current.duration)}
@@ -371,6 +398,12 @@ export function Player(props: Props) {
           save(e.currentTarget);
           // The pause at the end of an episode is the video finishing, not someone pausing.
           if (!e.currentTarget.ended) sync.onPause();
+        }}
+        onSeeking={(e) => {
+          // Moved back from the end: the episode is on again, paused, without its end card.
+          if (!ended || e.currentTarget.ended) return;
+          setEnded(false);
+          setCountdown(null);
         }}
         onSeeked={sync.onSeeked}
         onEnded={onEnded}
@@ -401,6 +434,14 @@ export function Player(props: Props) {
         ))}
       </video>
 
+      {/* Dims the picture behind the touch controls, but not the subtitles. */}
+      {!error && !ended && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 hidden bg-black/30 transition-opacity duration-300 ${strip ? "pointer-coarse:landscape:block" : "pointer-coarse:block"} ${shown ? "opacity-100" : "opacity-0"}`}
+        />
+      )}
+
       {styled && <AssSubtitles key={styled} video={video} url={`/api/proxy${styled}`} fonts={fonts} onFail={subtitles.onAssFail} />}
 
       <SubtitleOverlay
@@ -410,24 +451,20 @@ export function Player(props: Props) {
         tracksKey={tracks.map((track) => track.url).join()}
         style={style}
         controlsShown={shown && !error}
-        controlsHeight={skipOffered ? SKIP_CAPTIONS.controls : undefined}
+        controlsHeight={skipOffered ? SKIP_CAPTIONS.controls : CAPTIONS_CLEAR}
         restingHeight={skipOffered ? SKIP_CAPTIONS.resting : undefined}
       />
-
-      {!error && waiting && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center" role="status">
-          <span className="h-12 w-12 animate-spin rounded-full border-4 border-white/20 border-t-accent" />
-          <span className="sr-only">{t("loading")}</span>
-        </div>
-      )}
 
       {error && (
         <ErrorPanel error={error} backHref={backHref} onRetry={retry} others={others} names={names} onSwitch={switchStream} />
       )}
 
       <div
-        className={`pointer-events-none absolute inset-0 flex flex-col justify-between pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] transition-opacity duration-300 ${shown ? "opacity-100" : "opacity-0"}`}
+        className={`pointer-events-none absolute inset-0 flex flex-col justify-between pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] transition-opacity duration-300 ${shown ? "opacity-100" : "opacity-0 pointer-coarse:**:pointer-events-none!"}`}
       >
+        {!error && !ended && !sync.blocked && (
+          <CenterControls strip={strip} playing={playing} waiting={waiting} onTogglePlay={togglePlay} onSeekBy={seekBy} />
+        )}
         <div className={`${fade} top-0 h-[calc(7rem+env(safe-area-inset-top))] bg-gradient-to-b [@media(min-height:32rem)]:h-[calc(10rem+env(safe-area-inset-top))]`} />
         <div className="pointer-events-auto relative flex items-center gap-3 px-4 pt-4 sm:px-8">
           <Link href={backHref} aria-label={t("back")} className={iconButton}>
@@ -449,10 +486,10 @@ export function Player(props: Props) {
               type="button"
               onClick={() => void startRoom()}
               aria-label={t("watchTogether")}
-              className="press ml-auto flex h-11 items-center gap-2 rounded-full border border-white/25 px-4 text-fg hover:bg-white/10"
+              className="press ml-auto flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full text-fg hover:bg-white/10 sm:border sm:border-white/25 sm:px-4"
             >
               <PlayerIcon name="people" />
-              <span className="text-sm font-bold">{t("watchTogether")}</span>
+              <span className="whitespace-nowrap text-sm font-bold max-sm:hidden">{t("watchTogether")}</span>
             </button>
           )}
         </div>
@@ -466,11 +503,15 @@ export function Player(props: Props) {
             volume={volume}
             fullscreen={fullscreen}
             settingsOpen={settingsOpen}
+            strip={strip}
+            ended={ended}
             hasNext={next !== undefined}
             airPlay={hls.airPlay}
             onSeekTo={(seconds) => {
               if (video.current) video.current.currentTime = seconds;
               setCurrent(seconds);
+              // A long drag keeps the controls up.
+              poke();
             }}
             onTogglePlay={togglePlay}
             onSeekBy={seekBy}
@@ -486,7 +527,7 @@ export function Player(props: Props) {
               setSettingsOpen((o) => !o);
             }}
             language={
-              language.offered
+              language.listed
                 ? {
                     label: language.label,
                     onOpen: () => {
@@ -506,6 +547,15 @@ export function Player(props: Props) {
           />
         )}
       </div>
+
+      {/* Above the controls and shifted with them (see CenterControls), so on touch screens it
+          turns inside the play button. */}
+      {!error && waiting && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center short:pb-10" role="status">
+          <span className="h-12 w-12 animate-spin rounded-full border-4 border-white/20 border-t-accent" />
+          <span className="sr-only">{t("loading")}</span>
+        </div>
+      )}
 
       {room?.overlay}
       {room && (
@@ -606,6 +656,7 @@ export function Player(props: Props) {
           backHref={backHref}
           onPlayNext={goNext}
           onCancelCountdown={() => setCountdown(null)}
+          strip={strip}
           comments={commentSummary ? { summary: commentSummary, part: tc("episode", { n: episode }), onOpen: openComments } : null}
         />
       )}

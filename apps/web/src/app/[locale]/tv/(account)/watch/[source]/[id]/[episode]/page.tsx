@@ -8,6 +8,7 @@ import { resumePosition } from "@/components/player/progress";
 import { styleOf } from "@/components/player/subtitleStyle";
 import { TvPlayer } from "@/components/tv/player/TvPlayer";
 import { APP_NAME } from "@/lib/brand";
+import { onwardStream } from "@/lib/pick-stream";
 import { serverApi, unwrap } from "@/lib/server-api";
 import type { Lang } from "@/lib/watch-target";
 
@@ -42,6 +43,8 @@ export default async function TvWatchPage({ params, searchParams }: Params) {
   const audio = typeof query.audio === "string" && /^[a-z]{2,8}$/.test(query.audio) ? query.audio : undefined;
   const subs = typeof query.subs === "string" && /^(off|[a-z]{2,3}(-[A-Z]{2})?)$/.test(query.subs) ? query.subs : undefined;
   const api = await serverApi();
+  // The list only says which episode comes next, so it comes from what that one will play from.
+  const onward = onwardStream({ source, lang }, audio);
 
   const [anime, me, progressResult, episodesResult, preferences] = await Promise.all([
     unwrap(details(animeId), locale, "tv"),
@@ -50,7 +53,7 @@ export default async function TvWatchPage({ params, searchParams }: Params) {
     // A failure here only hides the next-episode button; the player reports the real error.
     api
       .GET("/watch/{source}/{anime_id}/episodes", {
-        params: { path: { source, anime_id: animeId }, query: { lang } },
+        params: { path: { source: onward.source, anime_id: animeId }, query: { lang: onward.lang } },
       })
       .catch(() => undefined),
     api.GET("/watch/preferences").catch(() => undefined),

@@ -27,6 +27,7 @@
     "dub": "Dublado",
     "next": "Próximo episódio",
     "nextIn": "O episódio {episode} começa em {seconds, plural, one {# segundo} other {# segundos}}",
+    "nextInShort": "Episódio {episode} em {seconds} s",
     "nextReady": "A seguir: episódio {episode}",
     "playNow": "Assistir agora",
     "cancel": "Cancelar",

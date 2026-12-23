@@ -160,6 +160,30 @@ test("a seek moves everyone, whoever makes it", async ({ browser }) => {
   await expectInSync(host, guest);
 });
 
+test("the episode stays at its end, and playing it again starts it over for everyone", async ({ browser }) => {
+  const { host, guest } = await pair(browser);
+  const ended = (page: Page) => page.locator("video").evaluate((v: HTMLVideoElement) => v.ended);
+  await seek(host, 38);
+  await expect.poll(() => time(guest)).toBeGreaterThan(37);
+  await settle(host);
+  await host.keyboard.press("Space");
+  await expect.poll(() => ended(host)).toBe(true);
+  await expect.poll(() => ended(guest)).toBe(true);
+  // The room's clock runs on; nobody is started over by it.
+  await host.waitForTimeout(2500);
+  expect(await ended(host)).toBe(true);
+  expect(await ended(guest)).toBe(true);
+
+  await host.keyboard.press("Space");
+  for (const page of [host, guest]) {
+    await expect.poll(() => playing(page)).toBe(true);
+    await expect.poll(() => time(page)).toBeLessThan(10);
+  }
+  await host.waitForTimeout(1500);
+  expect(await playing(host)).toBe(true);
+  await expectInSync(host, guest);
+});
+
 test("someone who joins late lands where the room is, already playing", async ({ browser }) => {
   const host = await viewer(browser, "alice");
   const code = await createRoom(host);

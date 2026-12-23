@@ -28,6 +28,8 @@ const NUDGE_GAIN = 0.5;
 const MIN_NUDGE = 0.01;
 /** After a jump the player gets this long to settle before it may jump again. */
 const SEEK_COOLDOWN_MS = 1500;
+/** A finished player stays finished while the room is no further back from the end than this. */
+const END_TOLERANCE = 1;
 /** Paused players match the room to within about a frame. */
 const PAUSED_TOLERANCE = 0.05;
 
@@ -63,6 +65,8 @@ export type VideoState = {
   paused: boolean;
   playbackRate: number;
   seeking: boolean;
+  /** At the very end, where playing means starting over. */
+  ended: boolean;
   /** Playing on an AirPlay receiver. */
   wireless: boolean;
 };
@@ -106,6 +110,8 @@ export function correction(playback: Playback, video: VideoState, serverNow: num
   } else {
     const target = expectedPosition(playback, serverNow);
     const drift = video.currentTime - target;
+    // The room's clock runs on past the end. Playing a finished video would start it over.
+    if (video.ended && drift < END_TOLERANCE) return null;
     const hard = video.wireless ? WIRELESS_SEEK_SECONDS : HARD_SEEK_SECONDS;
     const settled = timing.now - timing.lastSeekAt > SEEK_COOLDOWN_MS;
     if (video.paused) {

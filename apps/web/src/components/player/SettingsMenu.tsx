@@ -297,7 +297,12 @@ export function SettingsMenu(props: Props) {
     <BottomSheet
       label={t("settings.title")}
       onClose={props.onClose}
-      className="fixed inset-x-0 bottom-0 z-10 flex max-h-[75dvh] flex-col rounded-t-2xl border border-line bg-surface pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg shadow-black/50 sm:absolute sm:inset-x-auto sm:bottom-28 sm:right-8 sm:w-80 sm:origin-bottom-right sm:rounded-ui"
+      className={`fixed inset-x-0 bottom-0 z-10 flex max-h-[75dvh] flex-col rounded-t-2xl border border-line bg-surface pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg shadow-black/50 sm:absolute sm:bottom-28 sm:max-h-[min(75dvh,calc(100dvh-8rem))] sm:w-80 sm:rounded-ui short:inset-y-0 short:left-auto short:right-0 short:max-h-none short:w-[21rem] short:max-w-full short:rounded-none short:border-y-0 short:border-r-0 short:pb-[env(safe-area-inset-bottom)] short:pr-[env(safe-area-inset-right)] ${
+        // Next to the button that opened it: on touch screens the language sits on the left.
+        props.initialView === "language"
+          ? "sm:left-auto sm:right-8 sm:origin-bottom-right pointer-coarse:sm:left-8 pointer-coarse:sm:right-auto pointer-coarse:sm:origin-bottom-left"
+          : "sm:left-auto sm:right-8 sm:origin-bottom-right"
+      }`}
     >
       {({ dismiss, handleProps }) => (
         <div onKeyDown={onKeyDown} className="flex min-h-0 flex-col">

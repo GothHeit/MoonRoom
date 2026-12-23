@@ -36,6 +36,12 @@ function sameStream(choice: LanguageChoice, now: NowPlaying) {
   return choice.source === now.source && choice.lang === now.lang;
 }
 
+/** Whether the stream carries switchable subtitles, but not this choice's: they were found after
+ * it was loaded, so it takes loading it again to get them. */
+function missesTrack(choice: Pick<LanguageChoice, "language">, now: NowPlaying) {
+  return now.subtitles.length > 0 && !now.subtitles.some((s) => baseLang(s.lang) === choice.language);
+}
+
 /** Which menu choice is playing, read from the tracks that are on; null when none fits. */
 export function playingChoice(choices: LanguageChoice[], now: NowPlaying): { language: Spoken; kind: Lang } | null {
   const audio = now.audioTracks.find((a) => a.id === now.audioTrack);
@@ -48,7 +54,7 @@ export function playingChoice(choices: LanguageChoice[], now: NowPlaying): { lan
   const read = now.subtitle >= 0 ? baseLang(now.subtitles[now.subtitle]?.lang) : "";
   if (SPOKEN.includes(read)) return { language: read as Spoken, kind: "sub" };
   // Subtitles burned into the picture: the stream itself is the choice.
-  const burned = choices.find((c) => c.kind === "sub" && sameStream(c, now));
+  const burned = choices.find((c) => c.kind === "sub" && sameStream(c, now) && !missesTrack(c, now));
   return burned ? { language: burned.language, kind: "sub" } : null;
 }
 
@@ -69,7 +75,7 @@ export function instantMove(choice: Pick<LanguageChoice, "language" | "kind" | "
   if (!hasOriginal) return null;
   const subtitle = now.subtitles.findIndex((s) => baseLang(s.lang) === choice.language);
   if (subtitle >= 0) return { audio: original?.id, subtitle };
-  return same ? { audio: original?.id, subtitle: -1 } : null;
+  return same && !missesTrack(choice, now) ? { audio: original?.id, subtitle: -1 } : null;
 }
 
 /** Query values that make the player start a choice on its own stream: the audio and the

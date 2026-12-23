@@ -226,4 +226,9 @@ test("switches language in place when the video carries it, and reloads onto a d
   await page.getByRole("button", { name: /^Language: English · Subtitled/ }).click();
   await english.getByRole("radio", { name: /Dubbed/ }).click();
   await expect(page).toHaveURL(/\/watch\/stub\/4\/1\?lang=dub&t=\d+&audio=en&subs=off$/);
+  await expect(page.getByRole("button", { name: /^Language: English · Dubbed/ })).toBeVisible();
+
+  // The next episode looks for the language wherever it is, not only in this source.
+  await page.keyboard.press("n");
+  await expect(page).toHaveURL(/\/watch\/auto\/4\/2$/);
 });
