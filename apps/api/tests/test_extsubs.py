@@ -553,8 +553,10 @@ async def test_downloads_stay_on_the_site_and_small() -> None:
             return_value=httpx.Response(302, headers={"location": "https://evil.example/x"})
         )
         evil = respx.get("https://evil.example/x").mock(return_value=httpx.Response(200))
-        assert await site.text({"id": "1", "link": DOWNLOAD, "encoding": ""}) is None
+        with pytest.raises(httpx.TransportError):
+            await site.text({"id": "1", "link": DOWNLOAD, "encoding": ""})
         assert evil.call_count == 0
+        assert not site.available  # sent elsewhere: the site is failing, not the file empty
         big = "https://dl.opensubtitles.org/big.gz"
         respx.get(big).mock(return_value=httpx.Response(200, content=b"x" * (2 * 1024 * 1024)))
         assert await site.text({"id": "2", "link": big, "encoding": ""}) is None
@@ -616,3 +618,78 @@ async def test_episode_offers_are_kept_briefly_while_a_lookup_runs(monkeypatch) 
         for task in pt._tasks:
             task.cancel()
     assert saved == [languages.PARTIAL_TTL]
+
+
+def test_a_recap_the_copy_lacks_does_not_pile_up_at_the_start() -> None:
+    own = times()
+    # The fan file opens with a 90 s recap the copy doesn't have: 28 lines that meet nothing and
+    # would all be shown at 0:00.
+    recap = [5.0 + 2.0 * i for i in range(28)]
+    theirs = recap + [s + 91.0 for s in own]
+    placed = fit(cues(theirs), cues(own))
+    assert placed is not None
+    moved = apply(cues(theirs), placed)
+    assert len(placed.dropped) >= 25
+    # Every line of the episode itself stays, and no two shown lines sit on each other.
+    assert len(moved) >= len(own)
+    ordered = sorted(moved, key=lambda c: c.start)
+    assert all(b.start >= a.end - 0.3 for a, b in zip(ordered, ordered[1:], strict=False))
+
+
+def test_a_long_run_with_room_is_kept() -> None:
+    own = [5.0 + 4.0 * i for i in range(60)] + [600.0 + 4.0 * i for i in range(60)]
+    # 20 lines of the file fall in the copy's long silence (260-600 s): there is room.
+    quiet = [255.0 + 3.0 * i + 0.7 for i in range(20)]
+    theirs = sorted([s + 1.0 for s in own] + [s + 1.0 for s in quiet])
+    placed = fit(cues(theirs), cues(own))
+    assert placed is not None
+    assert not placed.dropped
+    assert len(apply(cues(theirs), placed)) == len(theirs)
+
+
+def test_a_short_run_is_never_left_out() -> None:
+    own = times()
+    stray = [own[100] + 2.0 + 0.4 * i for i in range(5)]
+    theirs = sorted([s + 1.0 for s in own] + stray)
+    placed = fit(cues(theirs), cues(own))
+    assert placed is not None
+    assert not placed.dropped
+    assert len(apply(cues(theirs), placed)) == len(theirs)
+
+
+@respx.mock
+async def test_a_block_page_counts_as_the_site_failing_not_as_an_empty_file() -> None:
+    page = httpx.Response(200, content=b"<!DOCTYPE html><html>captcha</html>")
+    for body in (page, httpx.Response(200, headers={"content-type": "text/html"}, content=b"x")):
+        async with httpx.AsyncClient() as http:
+            site = OpenSubtitles(http, SharedCache(""), "TestAgent")
+            respx.get(DOWNLOAD).mock(return_value=body)
+            with pytest.raises(httpx.TransportError):
+                await site.text({"id": "1", "link": DOWNLOAD, "encoding": ""})
+            assert not site.available
+
+
+@respx.mock
+async def test_a_captcha_page_for_a_search_opens_the_breaker() -> None:
+    async with httpx.AsyncClient() as http:
+        site = OpenSubtitles(http, SharedCache(""), "TestAgent")
+        respx.route(host="rest.opensubtitles.org").mock(
+            return_value=httpx.Response(200, content=b"<html>please verify</html>")
+        )
+        with pytest.raises(httpx.TransportError):
+            await site.search(ANIME, 1)
+        assert not site.available
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])
+@pytest.mark.parametrize("count,spread", [(30, 2.0), (15, 1.5)])
+def test_mistimed_dialogue_is_never_left_out(seed: int, count: int, spread: float) -> None:
+    rng = random.Random(seed)
+    own = times()
+    theirs = [s + 1.0 for s in own]
+    for i in range(80, 80 + count):
+        theirs[i] += rng.choice([-1, 1]) * rng.uniform(0.5, spread - 0.5 if spread > 1.5 else 1.5)
+    placed = fit(cues(theirs), cues(own))
+    assert placed is not None
+    assert not placed.dropped
+    assert len(apply(cues(theirs), placed)) == len(theirs)

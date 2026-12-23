@@ -86,7 +86,7 @@ MISS_TTL = 24 * 3600
 ERROR_TTL = 600
 # Versioned: a change to what is stored gets a new name, so old entries are never misread.
 SEARCH_NS = "opensubtitles-search-v1"
-TRACK_NS = "pt-subtitle-fit-v4"
+TRACK_NS = "pt-subtitle-fit-v5"
 
 # Two starts this close count as the same line: what finds the shift and says a file fits.
 MATCH = 0.2
@@ -113,6 +113,16 @@ SWITCH = 7.0
 # the placed lines on either side (see `Fit.adjust`). A guess further than this from the piece's
 # own shift is not trusted: the piece's shift is used instead.
 MAX_GUESS_DRIFT = 1.5
+# Footage the fan file has and our copy lacks (a recap, a cut scene) leaves a run of lines that
+# meet nothing. Only a run this long is looked at, and only the lines in it with no room where
+# they would be shown are left out: those that would sit on one of the copy's own lines, or on
+# a line already kept, by more than OVERLAP seconds. Every other line stays.
+LONG_RUN = 12
+OVERLAP = 0.3
+# A run whose lines nearly all start within NEAR seconds of one of the copy's own line starts
+# is the same speech, mistimed (not footage the copy lacks): it is kept whole.
+NEAR = 2.0
+SAME_SPEECH = 0.9
 
 # Words that say a file was made by a translation engine. "IA"/"AI" only in capitals: "ia" is
 # a common Portuguese word.
@@ -158,6 +168,8 @@ class Fit:
     # splits differently, a stretch that can't be placed with confidence), by cue index: a guess
     # between the offsets of the placed lines around them. Every cue is shown.
     adjust: dict[int, float] = field(default_factory=dict)
+    # Cues (by index) from a long unplaced run that have no room at their place: left out.
+    dropped: frozenset[int] = frozenset()
 
     @property
     def shift(self) -> float:
@@ -362,6 +374,65 @@ def _shifts(starts: list[float], reference: list[float]) -> list[float]:
     return found
 
 
+def _same_speech(shown: list[float], ref_starts: list[float]) -> bool:
+    near = 0
+    for t in shown:
+        k = bisect_left(ref_starts, t)
+        if any(0 <= m < len(ref_starts) and abs(ref_starts[m] - t) <= NEAR for m in (k - 1, k)):
+            near += 1
+    return near / len(shown) >= SAME_SPEECH
+
+
+def _without_room(
+    cues: list[Cue],
+    order: list[int],
+    starts: list[float],
+    placed: list[bool],
+    adjust: dict[int, float],
+    path: list[int],
+    shifts: list[float],
+    reference: list[Cue],
+) -> frozenset[int]:
+    """The lines of long runs that meet nothing which would be shown on top of another line."""
+    ref = sorted((c.start, c.end) for c in reference)
+    ref_starts = [r[0] for r in ref]
+    longest = max((r[1] - r[0] for r in ref), default=0.0)
+
+    def crowded(a: float, b: float) -> bool:
+        lo = bisect_left(ref_starts, a - longest - 1.0)
+        for r0, r1 in ref[lo:]:
+            if r0 >= b:
+                break
+            if min(b, r1) - max(a, r0) > OVERLAP:
+                return True
+        return False
+
+    dropped: set[int] = set()
+    i = 0
+    while i < len(starts):
+        if placed[i]:
+            i += 1
+            continue
+        j = i
+        while j < len(starts) and not placed[j]:
+            j += 1
+        if j - i >= LONG_RUN and not _same_speech(
+            [max(starts[n] + adjust.get(order[n], shifts[path[n]]), 0.0) for n in range(i, j)],
+            ref_starts,
+        ):
+            kept: list[tuple[float, float]] = []
+            for n in range(i, j):
+                c = cues[order[n]]
+                at = max(starts[n] + adjust.get(order[n], shifts[path[n]]), 0.0)
+                end = at + max(c.end - c.start, 0.5)
+                if crowded(at, end) or any(min(end, k1) - max(at, k0) > OVERLAP for k0, k1 in kept):
+                    dropped.add(order[n])
+                else:
+                    kept.append((at, end))
+        i = j
+    return frozenset(dropped)
+
+
 def fit(cues: list[Cue], reference: list[Cue]) -> Fit | None:
     """How to move `cues` onto the copy whose own track is `reference`, or None when they don't
     fit it well enough to be the same episode and cut.
@@ -411,6 +482,7 @@ def fit(cues: list[Cue], reference: list[Cue]) -> Fit | None:
             starts, ref, path, shifts, placed, [strict[path[i]][i] for i in range(len(starts))]
         ).items()
     }
+    dropped = _without_room(cues, order, starts, placed, adjust, path, shifts, reference)
     matched = sum(strict[j][i] for i, j in enumerate(path))
     most = min(len(starts), len(ref))
     ratio = matched / most
@@ -418,14 +490,16 @@ def fit(cues: list[Cue], reference: list[Cue]) -> Fit | None:
     close = sum(placed) / len(starts) >= CLOSE_RATIO
     if matched < MIN_MATCHED or (ratio < MIN_RATIO and not close):
         return None
-    return Fit(tuple(pieces), matched, ratio, adjust)
+    return Fit(tuple(pieces), matched, ratio, adjust, dropped)
 
 
 def apply(cues: list[Cue], placed: Fit) -> list[Cue]:
-    """Every cue, moved onto the copy. None is left out: one that would start before the video
-    does is shown from its very beginning."""
+    """Every cue, moved onto the copy, except the few `fit` found no room for. One that would
+    start before the video does is shown from its very beginning."""
     moved = []
     for i, c in enumerate(cues):
+        if i in placed.dropped:
+            continue
         start = c.start + placed.adjust[i] if i in placed.adjust else placed.place(c.start)
         length = max(c.end - c.start, 0.5)
         start = max(start, 0.0)
@@ -512,6 +586,16 @@ def _decode(data: bytes, encoding: str) -> str:
     return data.decode("latin-1")
 
 
+class SiteRefused(httpx.TransportError):
+    """The site answered with something other than what was asked for: a redirect to another
+    site, or a web page (a captcha, a block notice) in place of the data. It counts as the site
+    failing, like a lost connection, not as the file being empty."""
+
+
+def _is_web_page(data: bytes) -> bool:
+    return data[:512].lstrip(b"\xef\xbb\xbf \t\r\n").lower().startswith((b"<!doctype", b"<html"))
+
+
 class OpenSubtitles:
     """The old public interface (rest.opensubtitles.org): searching and downloading need no
     account, only a user agent it knows."""
@@ -563,7 +647,12 @@ class OpenSubtitles:
             url = f"{API}/search/episode-{episode}/query-{term}/sublanguageid-pob"
             answer = await self._http.get(url, headers=self._headers, timeout=SEARCH_TIMEOUT)
             answer.raise_for_status()
-            rows = answer.json()
+            if "html" in answer.headers.get("content-type", "").lower():
+                raise SiteRefused("search answered with a web page")
+            try:
+                rows = answer.json()
+            except ValueError as exc:
+                raise SiteRefused("search answer was not data") from exc
             for row in rows if isinstance(rows, list) else []:
                 if isinstance(row, dict) and usable(row, anime, episode):
                     found.setdefault(str(row["IDSubtitleFile"]), _slim(row))
@@ -589,10 +678,11 @@ class OpenSubtitles:
             raise
 
     async def _fetch(self, url: str) -> bytes | None:
-        """A file from the site, read up to MAX_DOWNLOAD; None when larger or sent elsewhere."""
+        """A file from the site, read up to MAX_DOWNLOAD; None when larger. Raises SiteRefused when
+        sent to another site or given a web page."""
         for _ in range(MAX_REDIRECTS + 1):
             if not _from_site(url):
-                return None
+                raise SiteRefused("sent away from the site")
             request = self._http.build_request(
                 "GET", url, headers=self._headers, timeout=DOWNLOAD_TIMEOUT
             )
@@ -602,15 +692,19 @@ class OpenSubtitles:
                     url = urljoin(url, answer.headers["location"])
                     continue
                 answer.raise_for_status()
+                if "html" in answer.headers.get("content-type", "").lower():
+                    raise SiteRefused("download answered with a web page")
                 data = bytearray()
                 async for chunk in answer.aiter_raw():
                     data += chunk
                     if len(data) > MAX_DOWNLOAD:
                         return None
+                if _is_web_page(bytes(data)):
+                    raise SiteRefused("download answered with a web page")
                 return bytes(data)
             finally:
                 await answer.aclose()
-        return None
+        raise SiteRefused("too many redirects")
 
     async def _download(self, file: dict) -> str | None:
         data = await self._fetch(file["link"]) or b""
@@ -622,6 +716,8 @@ class OpenSubtitles:
                     data = inflate.decompress(data, MAX_TEXT)
                     if inflate.unconsumed_tail:
                         data = b""  # larger than any subtitle file
+                if _is_web_page(data):
+                    raise SiteRefused("download was a web page")
                 text = _decode(data, file["encoding"]) if data else None
             except zlib.error:
                 text = None
