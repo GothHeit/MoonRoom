@@ -1,5 +1,8 @@
 """Signing in a TV with a code approved on a phone (the OAuth device flow, RFC 8628, in small).
 
+Kindles running the MoonRoom add-on for KOReader sign in the same way (`kind` "kindle"); their
+sessions are not TV sessions, so the TV PIN doesn't lock them.
+
 1. The TV asks for a login: it gets a secret it keeps (`device_token`) and a short code it shows.
 2. A signed-in person enters or scans the code on their phone and approves it.
 3. The TV, polling with its secret, receives a normal session once, for that person.
@@ -45,6 +48,13 @@ def normalize_code(code: str) -> str:
     return "".join(c for c in code.upper() if c.isalpha())
 
 
+DeviceKind = Literal["tv", "kindle"]
+
+
+class DeviceStartIn(BaseModel):
+    kind: DeviceKind = "tv"
+
+
 class DeviceStartOut(BaseModel):
     device_token: str
     user_code: str
@@ -68,6 +78,7 @@ class DeviceCodeIn(BaseModel):
 
 
 class DeviceInfoOut(BaseModel):
+    kind: DeviceKind
     user_agent: str | None
     ip: str | None
     created_at: datetime
@@ -75,7 +86,9 @@ class DeviceInfoOut(BaseModel):
 
 
 @router.post("/auth/device", response_model=DeviceStartOut, status_code=201)
-async def start_device_login(session: Session, request: Request, ip: ClientIp):
+async def start_device_login(
+    session: Session, request: Request, ip: ClientIp, body: DeviceStartIn | None = None
+):
     request.app.state.action_limits.hit("device_start", ip)
     device_token = new_opaque_token()
     for _ in range(3):
@@ -85,6 +98,7 @@ async def start_device_login(session: Session, request: Request, ip: ClientIp):
                 device_hash=sha256(device_token),
                 code_hash=sha256(normalize_code(code)),
                 expires_at=utcnow() + LIFETIME,
+                kind=(body or DeviceStartIn()).kind,
                 **_device(request, ip),
             )
         )
@@ -123,10 +137,10 @@ async def poll_device_login(body: DevicePollIn, session: Session, request: Reque
     if user is None:
         raise ApiError(410, "device_login_expired", "This code expired, show a new one")
     login.used_at = utcnow()
-    audit.info("device login user=%s ip=%s", user.id, ip)
-    # The session carries the TV's details, so the sessions list names the TV, not the phone.
+    audit.info("device login user=%s kind=%s ip=%s", user.id, login.kind, ip)
+    # The session carries the device's details, so the sessions list names it, not the phone.
     tokens = await _issue_tokens(
-        session, user, {"user_agent": login.user_agent, "ip": login.ip}, tv=True
+        session, user, {"user_agent": login.user_agent, "ip": login.ip}, tv=login.kind == "tv"
     )
     return DevicePollOut(status="approved", tokens=tokens)
 
@@ -157,6 +171,7 @@ async def lookup_device_login(
     """What the phone shows before asking "Sign in this TV?"."""
     login = await _pending(session, body.code, request, user)
     info = DeviceInfoOut(
+        kind="kindle" if login.kind == "kindle" else "tv",
         user_agent=login.user_agent,
         ip=login.ip,
         created_at=login.created_at,

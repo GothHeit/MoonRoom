@@ -135,8 +135,8 @@
     }
   },
   "tvLink": {
-    "title": "Sign in a TV",
-    "intro": "Enter the code your TV shows.",
+    "title": "Sign in a TV or Kindle",
+    "intro": "Enter the code your TV or Kindle shows.",
     "code": "Code",
     "continue": "Continue",
     "confirmTitle": "Sign in this TV?",
@@ -158,6 +158,15 @@
       "invalid": "That code is wrong or expired. Check the TV and try again.",
       "rateLimited": "Too many tries. Wait a few minutes and try again.",
       "unknown": "Something went wrong. Try again."
+    },
+    "kindle": {
+      "device": "Kindle (KOReader)",
+      "confirmTitle": "Sign in this Kindle?",
+      "warning": "Only approve a code shown on a Kindle in front of you. Approving gives that Kindle access to your account until you sign it out in Settings, under “Where you’re signed in”.",
+      "approve": "Sign in the Kindle",
+      "doneTitle": "Your Kindle is signed in",
+      "doneBody": "It opens MoonRoom in a few seconds. You can sign it out any time in Settings, under “Where you’re signed in”.",
+      "declinedBody": "The Kindle was not signed in."
     }
   }
 }
