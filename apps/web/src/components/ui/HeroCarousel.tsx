@@ -125,7 +125,7 @@ export function HeroCarousel({ slides, cta }: { slides: HeroSlide[]; cta: string
             )}
             {slide.meta && <p className="mt-5 text-sm font-medium text-muted lg:text-base 2xl:text-lg min-[150rem]:text-xl short:mt-3">{slide.meta}</p>}
             {slide.synopsis && (
-              <p className="mt-3 line-clamp-3 max-w-lg leading-relaxed text-soft lg:text-lg 2xl:max-w-2xl 2xl:text-xl min-[150rem]:max-w-3xl min-[150rem]:text-2xl short:hidden">
+              <p className="mt-3 line-clamp-2 max-w-lg sm:line-clamp-3 leading-relaxed text-soft lg:text-lg 2xl:max-w-2xl 2xl:text-xl min-[150rem]:max-w-3xl min-[150rem]:text-2xl short:hidden">
                 {slide.synopsis}
               </p>
             )}
