@@ -9,12 +9,21 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 
-from app import db, pin
-from app.deps import CurrentUser, Session, bearer_identity, session_check, throttle
+from app import db, hls, pin
+from app.avatars import AvatarOut, avatar_out
+from app.deps import (
+    CurrentSessionId,
+    CurrentUser,
+    Session,
+    bearer_identity,
+    session_check,
+    throttle,
+)
 from app.errors import ApiError
 from app.mal.client import is_safe
-from app.models import User
+from app.models import MalLink, User
 from app.notifications import notify
 from app.rooms import REACTIONS, Room, Rooms
 from app.routers.friends import UserSummary, _cards, friend_ids, summaries
@@ -41,6 +50,7 @@ class RoomCreate(BaseModel):
 class MemberOut(BaseModel):
     id: str
     username: str
+    avatar: AvatarOut
 
 
 class RoomPlaybackOut(BaseModel):
@@ -171,7 +181,9 @@ async def clock():
 
 
 @router.get("/friends", response_model=list[FriendRoomOut])
-async def friends_rooms(request: Request, user: CurrentUser, session: Session):
+async def friends_rooms(
+    request: Request, user: CurrentUser, sid: CurrentSessionId, session: Session
+):
     """Open rooms hosted by friends. Switching "open to friends" on is the host's consent, so a
     host who hides their activity is listed too. Declared before /{code}."""
     sharing = set(await friend_ids(session, user.id))
@@ -186,7 +198,12 @@ async def friends_rooms(request: Request, user: CurrentUser, session: Session):
     ids = {r.host_id for r in found} | {i for r in found for i in list(r.members)[:3]}
     people = await summaries(session, list(ids))
     await session.commit()  # MAL lookups below: don't hold a connection through them
-    cards = await _cards(request.app.state.mal, list({r.anime_id for r in found}), user.show_nsfw)
+    cards = await _cards(
+        request.app.state.mal,
+        list({r.anime_id for r in found}),
+        user.show_nsfw,
+        hls.Viewer(str(user.id), str(sid)),
+    )
     return [
         FriendRoomOut(
             code=r.code,
@@ -349,8 +366,14 @@ async def events(code: str, request: Request, user: Annotated[User, Depends(_str
     if room.is_full_for(user.id):
         raise ApiError(409, "room_full", "The room is full")
 
+    async with db.new_session() as session:
+        picture = await session.scalar(
+            select(MalLink.mal_picture).where(MalLink.user_id == user.id)
+        )
+    avatar = avatar_out(user, picture).model_dump()
+
     async def stream():
-        queue = room.join(user.id, user.username)
+        queue = room.join(user.id, user.username, avatar)
         try:
             async for frame in live_frames(
                 request,

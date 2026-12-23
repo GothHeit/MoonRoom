@@ -95,7 +95,7 @@ test("switches source at the same spot and remembers it for the title", async ({
   await expect.poll(() => currentTime(page), { timeout: 20_000 }).toBeGreaterThan(2);
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("button", { name: /^Source/ }).click();
-  await page.getByRole("radio", { name: "stub · Dub" }).click();
+  await page.getByRole("radio", { name: "stub · Dubbed" }).click();
   await expect(page).toHaveURL(/\/watch\/stub\/7\/1\?lang=dub&t=\d+$/);
   const t = Number(new URL(page.url()).searchParams.get("t"));
   expect(t).toBeGreaterThanOrEqual(2);

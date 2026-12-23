@@ -17,3 +17,12 @@ export function streamLabel(names: StreamNames, { source, lang }: StreamChoice) 
   if (names.has(known)) return names.t(known);
   return names.t("streamFallback", { source, lang: names.t(lang) });
 }
+
+/** Names both ends of a move for a sentence: the short source names, unless they are the same
+ * source (sub to dub), when the full labels tell them apart. */
+export function moveLabels(names: StreamNames, failed: StreamChoice, playing: StreamChoice) {
+  const full = { failed: streamLabel(names, failed), playing: streamLabel(names, playing) };
+  if (failed.source === playing.source) return full;
+  const short = (label: string) => label.split(" · ")[0];
+  return { failed: short(full.failed), playing: short(full.playing) };
+}

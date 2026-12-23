@@ -11,6 +11,7 @@ import logging
 import httpx
 from cachetools import TLRUCache
 
+from app.library import is_film_id
 from app.singleflight import SingleFlight
 from app.sources.base import Skip, SkipKind
 
@@ -58,6 +59,8 @@ class AniSkip:
         )
 
     async def skips(self, mal_id: int, episode: int, length: float) -> list[Skip]:
+        if is_film_id(mal_id):  # a library film has no MyAnimeList entry to look up
+            return []
         return pick_skips(await self._results(mal_id, episode), length)
 
     async def _results(self, mal_id: int, episode: int) -> list[dict]:

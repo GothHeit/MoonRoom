@@ -295,3 +295,39 @@ main:focus {
     animation: none !important;
   }
 }
+
+/* Seek bar on touch screens: the bar stays 4px thin, the input around it is 32px tall to hit. */
+@media (pointer: coarse) {
+  input.seek {
+    appearance: none;
+    background: transparent;
+    height: 2rem;
+    margin-block: -0.875rem;
+  }
+  input.seek::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(to right, currentColor var(--seek), rgb(255 255 255 / 0.3) var(--seek));
+  }
+  input.seek::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(to right, currentColor var(--seek), rgb(255 255 255 / 0.3) var(--seek));
+  }
+  input.seek::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    border: 0;
+    background: currentColor;
+  }
+  input.seek::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 0;
+    background: currentColor;
+  }
+}

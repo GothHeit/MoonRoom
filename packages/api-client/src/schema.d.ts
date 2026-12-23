@@ -3451,6 +3451,7 @@ export interface components {
         };
         /** MemberOut */
         MemberOut: {
+            avatar: components["schemas"]["AvatarOut"];
             /** Id */
             id: string;
             /** Username */

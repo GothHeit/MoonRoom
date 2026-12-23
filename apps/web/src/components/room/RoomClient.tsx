@@ -122,7 +122,7 @@ export function RoomClient({ initial, meId, episodes, subtitleLang, subtitleStyl
         <span className="hidden -space-x-2 sm:flex short:hidden">
           {room.members.slice(0, 3).map((m) => (
             <span key={m.id} className="rounded-full ring-2 ring-black">
-              <Avatar id={m.id} name={m.username} small />
+              <Avatar id={m.id} name={m.username} avatar={m.avatar} size={28} />
             </span>
           ))}
         </span>

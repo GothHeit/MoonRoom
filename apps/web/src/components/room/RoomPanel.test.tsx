@@ -18,9 +18,9 @@ const room: RoomState = {
   locked: false,
   open: true,
   members: [
-    { id: "host", username: "kafka" },
-    { id: "a", username: "friend" },
-    { id: "b", username: "other" },
+    { id: "host", username: "kafka", avatar: { kind: "none", version: 0 } },
+    { id: "a", username: "friend", avatar: { kind: "none", version: 0 } },
+    { id: "b", username: "other", avatar: { kind: "none", version: 0 } },
   ],
   votes: { a: 3 },
   buffering: [],

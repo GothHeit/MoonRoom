@@ -13,6 +13,7 @@ from app.db import new_session, utcnow
 from app.deps import CurrentUser, Session, throttle
 from app.errors import ApiError
 from app.ids import AnimeId, EpisodeNumber
+from app.library import is_film_id
 from app.models import ContinueHidden, User, WatchProgress
 from app.schemas import ProgressIn, ProgressOut
 
@@ -174,7 +175,7 @@ async def save_progress(
     ).returning(WatchProgress)
     row = (await session.scalars(stmt)).one()
     await session.commit()
-    if row.completed and not was_done:
+    if row.completed and not was_done and not is_film_id(anime_id):
         tasks: set = request.app.state.__dict__.setdefault("mal_sync_tasks", set())
         task = asyncio.create_task(_sync_mal(request, user.id, anime_id, episode))
         tasks.add(task)

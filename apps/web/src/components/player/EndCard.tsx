@@ -45,10 +45,10 @@ function CommentsLine({ summary, part, onOpen }: NonNullable<Props["comments"]>)
 export function EndCard({ next, countdown, autoNext, backHref, onPlayNext, onCancelCountdown, strip, comments }: Props) {
   const t = useTranslations("player");
   const row = strip
-    ? "max-sm:portrait:bottom-22 max-sm:portrait:flex max-sm:portrait:items-center max-sm:portrait:justify-between max-sm:portrait:gap-3 max-sm:portrait:py-1 max-sm:portrait:pl-4 max-sm:portrait:pr-1.5"
+    ? "max-sm:portrait:bottom-22 max-sm:portrait:flex max-sm:portrait:items-center max-sm:portrait:justify-between max-sm:portrait:gap-3 max-sm:portrait:py-1 max-sm:portrait:pl-4 max-sm:portrait:pr-1.5 max-[359px]:portrait:gap-2 max-[359px]:portrait:pl-3"
     : "";
-  const text = strip ? "max-sm:portrait:text-sm max-sm:portrait:leading-tight" : "";
-  const actions = strip ? "max-sm:portrait:mt-0 max-sm:portrait:shrink-0 max-sm:portrait:px-3.5" : "";
+  const text = strip ? "max-sm:portrait:min-w-0 max-sm:portrait:text-sm max-sm:portrait:leading-tight max-[359px]:portrait:text-xs" : "";
+  const actions = strip ? "max-sm:portrait:mt-0 max-sm:portrait:shrink-0 max-sm:portrait:px-3.5 max-[359px]:portrait:px-2.5 max-[359px]:portrait:text-xs" : "";
   return (
     <div className={`pop-in absolute bottom-28 right-4 w-[min(22rem,calc(100%-2rem))] origin-bottom-right rounded-ui border border-line bg-surface p-4 shadow-lg sm:right-8 ${row}`}>
       {next !== undefined ? (

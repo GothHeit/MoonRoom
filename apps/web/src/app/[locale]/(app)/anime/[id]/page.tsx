@@ -1,6 +1,6 @@
 import { errorCode } from "@app/api-client";
 import type { Metadata } from "next";
-import { artUrl } from "@/lib/catalog";
+import { artUrl, isLibraryTitle } from "@/lib/catalog";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -47,6 +47,7 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/anime/[i
 
 /** The user's list status. A failed lookup is "unavailable", never an empty list entry. */
 async function listState(id: number): Promise<ListState> {
+  if (isLibraryTitle(id)) return "unavailable";
   try {
     const api = await serverApi();
     const { data, error } = await api.GET("/me/animelist/{anime_id}", { params: { path: { anime_id: id } } });

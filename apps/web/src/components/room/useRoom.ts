@@ -5,6 +5,7 @@ import { errorCode } from "@app/api-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { api } from "@/lib/api";
+import type { AvatarInfo } from "@/lib/avatar";
 import type { StreamChoice } from "@/lib/watch-target";
 
 import { useServerClock } from "./clock";
@@ -15,6 +16,7 @@ export type ChatMessage = {
   id: string;
   user_id: string;
   username: string;
+  avatar?: AvatarInfo;
   text: string;
   reaction: boolean;
 };

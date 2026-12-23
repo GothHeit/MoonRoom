@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { Switch } from "@/components/account/Switch";
 import { PlayerIcon } from "@/components/player/icons";
 import { formatTime } from "@/components/player/progress";
+import { Avatar as UserAvatar } from "@/components/ui/Avatar";
+import type { AvatarInfo } from "@/lib/avatar";
 
 import type { ChatLine, RoomState } from "./useRoom";
 import { InviteFriends } from "./InviteFriends";
@@ -31,20 +33,9 @@ type Props = {
   onOpen: (open: boolean) => void;
 };
 
-const AVATARS = ["bg-poster-1", "bg-poster-2", "bg-poster-3", "bg-poster-4"];
-
-/** A round initial, in one of the flat poster shades picked from the person's id. */
-export function Avatar({ id, name, small = false }: { id: string; name: string; small?: boolean }) {
-  let hash = 0;
-  for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
-  return (
-    <span
-      aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center rounded-full font-bold text-fg ${AVATARS[Math.abs(hash) % AVATARS.length]} ${small ? "h-7 w-7 text-xs" : "h-9 w-9 text-sm"}`}
-    >
-      {name.slice(0, 1).toUpperCase()}
-    </span>
-  );
+/** A person's picture in a room, or their initial; `size` is in pixels. */
+export function Avatar({ id, name, avatar, size = 36 }: { id: string; name: string; avatar?: AvatarInfo; size?: number }) {
+  return <UserAvatar userId={id} username={name} avatar={avatar ?? { kind: "none", version: 0 }} size={size} />;
 }
 
 /** The room's side panel: chat, the people in the room and the episode, as tabs. */
@@ -138,7 +129,7 @@ function Chat({
             </li>
           ) : (
             <li key={m.id} className="flex items-start gap-2.5">
-              <Avatar id={m.user_id} name={m.username} small />
+              <Avatar id={m.user_id} name={m.username} avatar={m.avatar} size={28} />
               <p className="min-w-0 break-words pt-1 leading-snug">
                 <span className={`mr-1.5 font-bold ${m.user_id === meId ? "text-accent" : "text-soft"}`}>{m.username}</span>
                 {m.text}
@@ -160,7 +151,7 @@ function Chat({
             </button>
           ))}
         </div>
-        <form onSubmit={submit} className="mt-1 flex items-center gap-1 rounded-full border border-line-strong bg-bg py-1 pl-4 pr-1">
+        <form onSubmit={submit} className="mt-1 flex items-center gap-1 rounded-full border border-line-strong bg-bg py-1 pl-4 pr-1 focus-within:border-accent">
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -168,7 +159,7 @@ function Chat({
             aria-label={t("message")}
             placeholder={t("message")}
             enterKeyHint="send"
-            className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
+            className="min-w-0 flex-1 bg-transparent text-base outline-none! placeholder:text-muted"
           />
           <button
             type="submit"
@@ -205,7 +196,7 @@ function People({ room, meId, onLock, onOpen }: Pick<Props, "room" | "meId" | "o
         <ul className="mt-3 flex flex-col gap-3">
           {room.members.map((m) => (
             <li key={m.id} className="flex items-center gap-3">
-              <Avatar id={m.id} name={m.username} />
+              <Avatar id={m.id} name={m.username} avatar={m.avatar} />
               <span className="min-w-0 flex-1 truncate">
                 {m.username}
                 {m.id === meId && <span className="ml-1.5 text-muted">({t("you")})</span>}

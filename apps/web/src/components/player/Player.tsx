@@ -25,7 +25,7 @@ import { ErrorPanel, errorKey } from "./ErrorPanel";
 import { PlayerIcon } from "./icons";
 import { languageName, trackNames } from "./languages";
 import { SettingsMenu } from "./SettingsMenu";
-import { sameStream, streamLabel, type StreamNames } from "./streams";
+import { moveLabels, sameStream, streamLabel, type StreamNames } from "./streams";
 import { activeSkip } from "./skips";
 import { AssSubtitles } from "./AssSubtitles";
 import { SubtitleOverlay } from "./SubtitleOverlay";
@@ -573,7 +573,7 @@ export function Player(props: Props) {
           }
           moved={
             moved
-              ? t("roomFollowedFallback", { failed: streamLabel(names, moved.failed), playing: streamLabel(names, moved.playing) })
+              ? t("roomFollowedFallback", moveLabels(names, moved.failed, moved.playing))
               : undefined
           }
           debug={room.debug && { stats: sync.stats, ...room.debug }}

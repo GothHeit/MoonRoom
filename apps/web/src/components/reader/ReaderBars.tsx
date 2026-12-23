@@ -32,7 +32,7 @@ type Props = {
 const bar = "absolute inset-x-0 z-10 flex items-center gap-3 border-line bg-bg px-3 transition-transform duration-200 sm:px-5";
 const icon = "press flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong text-fg hover:border-accent disabled:opacity-30 disabled:hover:border-line-strong";
 const segment = (active: boolean) =>
-  `press flex min-h-8 items-center rounded-full px-3 text-[13px] font-bold leading-none ${active ? "bg-accent text-on-accent" : "text-muted hover:text-fg"}`;
+  `press flex min-h-8 items-center rounded-full whitespace-nowrap px-3 max-[359px]:px-2 text-[13px] font-bold leading-none ${active ? "bg-accent text-on-accent" : "text-muted hover:text-fg"}`;
 
 function Chevron({ left }: { left?: boolean }) {
   return (

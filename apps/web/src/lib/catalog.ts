@@ -13,6 +13,9 @@ export type ListEntry = components["schemas"]["ListItemOut"];
 /** The two lists a MyAnimeList account keeps. Each has its own page, statuses and progress unit. */
 export type ListKind = "anime" | "manga";
 
+/** Films from the library have ids from this range and no MyAnimeList entry (the API's FILM_ID_BASE). */
+export const isLibraryTitle = (id: number) => id >= 2_000_000_000 && id < 2_100_000_000;
+
 export const animeHref = (id: number) => `/anime/${id}`;
 
 /** Opens an episode without naming a source: the page picks one that has the title. */

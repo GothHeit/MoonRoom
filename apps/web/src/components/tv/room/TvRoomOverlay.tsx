@@ -64,9 +64,7 @@ export function TvRoomOverlay({ playback, serverNow, toasts, reactions, reconnec
         <ol aria-label={t("chat")} className="pointer-events-none absolute left-[var(--tv-x)] top-[11rem] z-10 flex w-[34rem] flex-col gap-3">
           {toasts.map((m) => (
             <li key={m.id} className="pop-in flex origin-top-left items-start gap-4 rounded-ui border border-line bg-surface py-3.5 pl-4 pr-6 text-[1.5rem]">
-              <span className="[&>span]:h-14 [&>span]:w-14 [&>span]:text-[1.5rem]">
-                <Avatar id={m.user_id} name={m.username} />
-              </span>
+              <Avatar id={m.user_id} name={m.username} avatar={m.avatar} size={56} />
               <p className="min-w-0 break-words pt-2.5 leading-snug">
                 <span className="mr-2.5 font-bold text-soft">{m.username}</span>
                 {m.text}

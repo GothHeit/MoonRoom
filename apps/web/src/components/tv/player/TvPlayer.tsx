@@ -659,7 +659,7 @@ export function TvPlayer(props: Props) {
       {language.notice && !error && (
         <div
           role="status"
-          className="pointer-events-none absolute left-1/2 top-16 flex max-w-[60rem] -translate-x-1/2 items-center gap-4 rounded-full border border-line bg-surface px-8 py-4 text-[1.5rem] text-fg"
+          className="pointer-events-none absolute left-[var(--tv-x)] top-[11rem] flex max-w-[60rem] items-center gap-4 rounded-full border border-line bg-surface px-8 py-4 text-[1.5rem] text-fg"
         >
           {language.notice.busy && (
             <span aria-hidden="true" className="h-7 w-7 shrink-0 animate-spin rounded-full border-[3px] border-line-strong border-t-accent motion-reduce:animate-none" />

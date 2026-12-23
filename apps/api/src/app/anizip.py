@@ -11,6 +11,7 @@ from typing import Literal
 import httpx
 from cachetools import TLRUCache
 
+from app.library import is_film_id
 from app.sharedcache import SharedCache
 from app.singleflight import SingleFlight
 
@@ -109,6 +110,8 @@ class AniZip:
         )
 
     async def art(self, mal_id: int) -> TitleArt:
+        if is_film_id(mal_id):  # a library film has no MyAnimeList entry to look up
+            return NO_ART
         if (hit := self._cache.get(mal_id)) is not None:
             return hit[0]
         return await self._flights.run(mal_id, lambda: self._fetch(mal_id))

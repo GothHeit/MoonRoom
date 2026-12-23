@@ -87,7 +87,7 @@ export function Composer({
           {t("spoiler")}
         </button>
         )}
-        <span className={`ml-auto text-xs tabular-nums ${length > COMMENT_MAX ? "text-danger" : "text-muted"}`} aria-live="polite">
+        <span className={`ml-auto text-xs tabular-nums max-[359px]:order-last max-[359px]:w-full max-[359px]:text-right ${length > COMMENT_MAX ? "text-danger" : "text-muted"}`} aria-live="polite">
           {t("counter", { count: length, max: COMMENT_MAX })}
         </span>
         {onCancel && (
@@ -95,7 +95,7 @@ export function Composer({
             {t("cancel")}
           </Button>
         )}
-        <Button type="submit" variant={ready ? "primary" : "secondary"} disabled={!ready} className="disabled:border-line disabled:text-muted disabled:opacity-100">
+        <Button type="submit" variant={ready ? "primary" : "secondary"} disabled={!ready} className="max-[359px]:ml-auto disabled:border-line disabled:text-muted disabled:opacity-100">
           {submitLabel}
         </Button>
       </div>

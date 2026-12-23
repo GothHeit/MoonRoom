@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 
 import { PlayerIcon } from "./icons";
@@ -97,7 +98,8 @@ export function ControlBar(props: Props) {
           step={1}
           value={Math.min(current, duration || 0)}
           onChange={(e) => props.onSeekTo(Number(e.target.value))}
-          className="h-1 flex-1 cursor-pointer accent-accent"
+          className="seek h-1 flex-1 cursor-pointer text-accent accent-accent"
+          style={{ "--seek": `${duration ? Math.min(100, (current / duration) * 100) : 0}%` } as CSSProperties}
         />
         <span>{formatTime(duration)}</span>
       </div>

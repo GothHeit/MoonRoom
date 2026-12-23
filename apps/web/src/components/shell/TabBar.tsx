@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 
 import { Icon } from "./Icon";
-import { isActive, modeOf, navItemsFor, searchHrefFor } from "./nav-items";
+import { isActive, isYouPage, modeOf, navItemsFor, searchHrefFor } from "./nav-items";
 import type { AvatarInfo } from "@/lib/avatar";
 
 import { UserMenu } from "./UserMenu";
@@ -46,7 +46,7 @@ export function TabBar({ userId, username, avatar, isAdmin, pending = 0 }: { use
           avatar={avatar}
           isAdmin={isAdmin} pending={pending}
           variant="tab"
-          triggerClassName={`${item} h-full w-full text-muted`}
+          triggerClassName={`${item} h-full w-full ${isYouPage(pathname) ? "text-accent" : "text-muted"}`}
           trigger={
             <>
               <Icon name="you" />

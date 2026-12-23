@@ -11,10 +11,12 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
+from app import hls
 from app.avatars import AvatarOut, avatar_out
 from app.db import utcnow
-from app.deps import CurrentUser, Session, throttle
+from app.deps import CurrentSessionId, CurrentUser, Session, throttle
 from app.errors import ApiError
+from app.films import with_poster_if_film
 from app.mal.client import MalClient, is_safe
 from app.models import Friendship, MalLink, MangaProgress, User, WatchProgress
 from app.notifications import forget_pair, notify, withdraw
@@ -182,18 +184,25 @@ def user_summary(user: User, mal_picture: str | None = None) -> UserSummary:
     )
 
 
-async def _cards(mal: MalClient, ids: list[int], allow_nsfw: bool) -> dict[int, AnimeCard]:
+async def _cards(
+    mal: MalClient, ids: list[int], allow_nsfw: bool, viewer: hls.Viewer | None = None
+) -> dict[int, AnimeCard]:
     """Cards for the titles MAL can describe, leaving out adult ones for a viewer who hides them."""
     found = await asyncio.gather(*(soft(mal.details(i), "friends: details") for i in ids))
     return {
-        i: AnimeCard.from_node(node)
+        i: AnimeCard.from_node(with_poster_if_film(node, viewer))
         for i, node in zip(ids, found, strict=True)
         if node is not None and (allow_nsfw or is_safe(node))
     }
 
 
 async def _activity(
-    request: Request, viewer: User, session: Session, authors: list[uuid.UUID], limit: int
+    request: Request,
+    viewer: User,
+    sid: uuid.UUID,
+    session: Session,
+    authors: list[uuid.UUID],
+    limit: int,
 ) -> list[ActivityOut]:
     """The latest finished episode of each title, per author, newest first."""
     if not authors:
@@ -213,7 +222,10 @@ async def _activity(
     people = await summaries(session, list({r.user_id for r in candidates}))
     await session.commit()  # MAL lookups below: don't hold a connection through them
     cards = await _cards(
-        request.app.state.mal, list({r.anime_id for r in candidates}), viewer.show_nsfw
+        request.app.state.mal,
+        list({r.anime_id for r in candidates}),
+        viewer.show_nsfw,
+        hls.Viewer(str(viewer.id), str(sid)),
     )
     return [
         ActivityOut(
@@ -392,12 +404,13 @@ async def unfriend(user_id: uuid.UUID, user: CurrentUser, session: Session):
 async def friends_activity(
     request: Request,
     user: CurrentUser,
+    sid: CurrentSessionId,
     session: Session,
     limit: Annotated[int, Query(ge=1, le=MAX_FEED)] = 20,
 ):
     """What friends finished watching lately; friends who keep it private are left out."""
     sharing = await sharing_friend_ids(session, user.id)
-    return await _activity(request, user, session, sharing, limit)
+    return await _activity(request, user, sid, session, sharing, limit)
 
 
 # ---------------------------------------------------------------- profiles
@@ -405,7 +418,11 @@ async def friends_activity(
 
 @router.get("/users/{user_id}/profile", response_model=ProfileOut)
 async def profile(
-    request: Request, user_id: Annotated[uuid.UUID, Path()], user: CurrentUser, session: Session
+    request: Request,
+    user_id: Annotated[uuid.UUID, Path()],
+    user: CurrentUser,
+    sid: CurrentSessionId,
+    session: Session,
 ):
     """A profile is for the person and their friends only; anyone else gets a 403."""
     target = user if user_id == user.id else await session.get(User, user_id)
@@ -448,14 +465,17 @@ async def profile(
     progress = await latest_per_anime(session, target.id, 8)
     await session.commit()  # MAL lookups below: don't hold a connection through them
     cards = await _cards(
-        request.app.state.mal, list({p.anime_id for p in progress}), user.show_nsfw
+        request.app.state.mal,
+        list({p.anime_id for p in progress}),
+        user.show_nsfw,
+        hls.Viewer(str(user.id), str(sid)),
     )
     out.watching = [
         ProfileTitle(anime=cards[p.anime_id], episode=p.episode, completed=p.completed)
         for p in progress
         if p.anime_id in cards
     ]
-    out.recent = await _activity(request, user, session, [target.id], 10)
+    out.recent = await _activity(request, user, sid, session, [target.id], 10)
     await _manga_profile(request, user, session, target.id, out)
     return out
 

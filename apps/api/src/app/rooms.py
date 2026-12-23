@@ -59,6 +59,8 @@ Event = tuple[str, dict]
 @dataclass
 class Member:
     username: str
+    # How to draw this person (an AvatarOut as a dict); None means their initial.
+    avatar: dict | None = None
     queues: set[asyncio.Queue[Event | None]] = field(default_factory=set)
 
 
@@ -144,7 +146,10 @@ class Room:
             "lang": self.lang,
             "locked": self.locked,
             "open": self.open,
-            "members": [{"id": str(i), "username": m.username} for i, m in self.members.items()],
+            "members": [
+                {"id": str(i), "username": m.username, "avatar": m.avatar or {"kind": "none"}}
+                for i, m in self.members.items()
+            ],
             "votes": {str(user): episode for user, episode in self.votes.items()},
             "buffering": [str(user) for user in self.buffering],
             "playback": self.playback(),
@@ -167,7 +172,9 @@ class Room:
     def is_full_for(self, user_id: uuid.UUID) -> bool:
         return user_id not in self.members and len(self.members) >= MAX_MEMBERS
 
-    def join(self, user_id: uuid.UUID, username: str) -> asyncio.Queue[Event | None]:
+    def join(
+        self, user_id: uuid.UUID, username: str, avatar: dict | None = None
+    ) -> asyncio.Queue[Event | None]:
         if self.is_full_for(user_id):
             raise ApiError(409, "room_full", "The room is full")
         queue: asyncio.Queue[Event | None] = asyncio.Queue()
@@ -182,7 +189,7 @@ class Room:
             # The host dropped while this person was gone too, and never came back.
             self.host_id = user_id
             self.host_left_at = None
-        self.members.setdefault(user_id, Member(username)).queues.add(queue)
+        self.members.setdefault(user_id, Member(username, avatar)).queues.add(queue)
         self.empty_since = None
         self.invited.pop(user_id, None)
         self.changed()
@@ -426,6 +433,7 @@ class Room:
             "id": secrets.token_hex(6),
             "user_id": str(user_id),
             "username": self.members[user_id].username,
+            "avatar": self.members[user_id].avatar or {"kind": "none"},
             "text": text,
             "reaction": False,
         }
@@ -443,6 +451,7 @@ class Room:
                 "id": secrets.token_hex(6),
                 "user_id": str(user_id),
                 "username": self.members[user_id].username,
+                "avatar": self.members[user_id].avatar or {"kind": "none"},
                 "text": emoji,
                 "reaction": True,
             },

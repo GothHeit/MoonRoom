@@ -53,6 +53,20 @@ async def test_join_sends_the_state_and_tells_the_others():
     assert [m["username"] for m in data["members"]] == ["kafka", "friend"]
 
 
+async def test_members_and_their_messages_carry_their_picture():
+    room, host = new_room()
+    picture = {"kind": "preset", "preset": "moon-3", "version": 0, "url": None}
+    first = room.join(host, "kafka", picture)
+    guest = uuid.uuid4()
+    room.join(guest, "friend")
+    room.say(host, "hi")
+    events = drain(first)
+    state = [data for kind, data in events if kind == "state"][-1]
+    members = {m["username"]: m["avatar"] for m in state["members"]}
+    assert members == {"kafka": picture, "friend": {"kind": "none"}}
+    assert events[-1][1]["avatar"] == picture
+
+
 async def test_the_room_holds_ten_people_and_a_second_tab_does_not_count():
     room, host = new_room()
     room.join(host, "kafka")

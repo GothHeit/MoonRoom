@@ -86,7 +86,10 @@ async function pair(browser: Browser) {
 
 // A player ignores its own events for a moment after the room moves it, so a viewer's next
 // action has to come after that.
-const settle = (page: Page) => page.waitForTimeout(1000);
+// The window is 800 ms (APPLY_WINDOW_MS) from the last time the room moved the player, and a busy
+// machine can delay that move after the test saw it, so leave a wide margin: a seek made inside
+// the window is dropped on purpose and the room never moves.
+const settle = (page: Page) => page.waitForTimeout(2000);
 
 async function expectInSync(a: Page, b: Page) {
   await expect.poll(async () => Math.abs((await time(a)) - (await time(b)))).toBeLessThan(SYNC_TOLERANCE);

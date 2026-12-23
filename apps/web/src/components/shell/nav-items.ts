@@ -48,3 +48,10 @@ export function isActive(pathname: string, href: string) {
   if (href === "/manga") return pathname === "/manga" || pathname.startsWith("/read/");
   return pathname === href || pathname.startsWith(`${href}/`);
 }
+
+const YOU_SECTIONS = ["/profile", "/u", "/friends", "/settings", "/invites", "/members", "/messages"];
+
+/** True on the pages the phone's "You" menu leads to. */
+export function isYouPage(pathname: string) {
+  return YOU_SECTIONS.some((section) => pathname === section || pathname.startsWith(`${section}/`));
+}

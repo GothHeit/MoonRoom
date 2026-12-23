@@ -39,7 +39,7 @@ export async function MangaHeader({ manga, badge, action, comments }: Props) {
       <HeroSplit shortSplit poster={cover} posterAlt={t("coverAlt", { title: manga.title })}>
         {badge}
         {kicker && <p className="kicker mt-3">{kicker}</p>}
-        <h1 className="mt-2 break-words text-4xl leading-[0.95] tracking-[-0.02em] md:text-5xl xl:text-6xl">{manga.title}</h1>
+        <h1 className="mt-2 break-words text-4xl leading-[0.95] tracking-[-0.02em] md:text-5xl xl:text-6xl short:line-clamp-2 short:text-3xl">{manga.title}</h1>
         {english && english !== manga.title && <p className="mt-2 text-muted">{english}</p>}
         {(facts.length > 0 || comments) && (
           <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium text-soft">

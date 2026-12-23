@@ -19,7 +19,7 @@ import { tvHref } from "@/components/tv/paths";
 import { artImage } from "@/components/ui/artImage";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { APP_NAME } from "@/lib/brand";
-import { animeHref, type ListStatus } from "@/lib/catalog";
+import { animeHref, isLibraryTitle, type ListStatus } from "@/lib/catalog";
 import { genreName } from "@/lib/genres";
 import { serverApi, unwrap } from "@/lib/server-api";
 import { cleanSynopsis } from "@/lib/synopsis";
@@ -56,6 +56,7 @@ async function Play({ id }: { id: number }) {
 
 /** Beside Play: the title's list status. Left out when it can't be read, so a pick can't overwrite it blind. */
 async function ListControl({ id }: { id: number }) {
+  if (isLibraryTitle(id)) return null;
   let status: ListStatus | null | "unavailable" = "unavailable";
   try {
     const { data, error } = await (await serverApi()).GET("/me/animelist/{anime_id}", { params: { path: { anime_id: id } } });
@@ -76,8 +77,15 @@ async function WideArt({ id, poster }: { id: number; poster?: string | null }) {
     return <img {...artImage(art.backdrop, "60vw")} alt="" fetchPriority="high" decoding="async" className="art-fade-in absolute inset-0 h-full w-full object-cover" />;
   }
   if (!poster) return null;
-  // eslint-disable-next-line @next/next/no-img-element -- remote catalog poster
-  return <img src={poster} alt="" decoding="async" className="absolute inset-y-10 left-1/2 h-[calc(100%-5rem)] w-auto -translate-x-1/2 rounded-ui object-contain" />;
+  // No wide art: the poster, blurred and dimmed, fills the panel behind the sharp one (as on the web).
+  return (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element -- remote catalog poster */}
+      <img src={poster} alt="" decoding="async" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-2xl" />
+      {/* eslint-disable-next-line @next/next/no-img-element -- remote catalog poster */}
+      <img src={poster} alt="" decoding="async" className="absolute inset-y-10 left-1/2 h-[calc(100%-5rem)] w-auto -translate-x-1/2 rounded-ui object-contain" />
+    </>
+  );
 }
 
 async function Episodes({ id, locale }: { id: number; locale: string }) {

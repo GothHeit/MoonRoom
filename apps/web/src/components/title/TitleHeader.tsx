@@ -1,6 +1,6 @@
 import type { components } from "@app/api-client";
 import { getLocale, getTranslations } from "next-intl/server";
-import { artUrl } from "@/lib/catalog";
+import { artUrl, isLibraryTitle } from "@/lib/catalog";
 import type { ReactNode } from "react";
 
 import { HeroSplit } from "@/components/ui/HeroSplit";
@@ -49,7 +49,7 @@ export async function TitleHeader({ anime, badge, play, hint, list, art, comment
     <>
       {badge}
       <h1
-        className="mt-3 break-words text-4xl leading-[0.95] tracking-[-0.02em] md:text-5xl xl:text-6xl"
+        className="mt-3 break-words text-4xl leading-[0.95] tracking-[-0.02em] md:text-5xl xl:text-6xl short:line-clamp-2 short:text-3xl"
       >
         {anime.title}
       </h1>
@@ -68,7 +68,7 @@ export async function TitleHeader({ anime, badge, play, hint, list, art, comment
     <>
       <div className="mt-6 flex flex-wrap gap-3">
         {play}
-        <AddToList titleId={anime.id} state={list} />
+        {!isLibraryTitle(anime.id) && <AddToList titleId={anime.id} state={list} />}
         {send}
       </div>
       {hint}

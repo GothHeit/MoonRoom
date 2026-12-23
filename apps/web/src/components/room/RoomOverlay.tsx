@@ -53,7 +53,7 @@ export function RoomOverlay({ playback, serverNow, toasts, reactions, reconnecti
               key={m.id}
               className="pop-in flex origin-bottom-left items-start gap-2.5 rounded-ui border border-line bg-surface py-2 pl-2 pr-4 text-sm"
             >
-              <Avatar id={m.user_id} name={m.username} small />
+              <Avatar id={m.user_id} name={m.username} avatar={m.avatar} size={28} />
               <p className="min-w-0 break-words pt-1 leading-snug">
                 <span className="mr-1.5 font-bold text-soft">{m.username}</span>
                 {m.text}

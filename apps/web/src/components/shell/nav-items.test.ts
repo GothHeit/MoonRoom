@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { counterpartOf, isActive, modeOf, navItemsFor, searchHrefFor } from "./nav-items";
+import { counterpartOf, isActive, isYouPage, modeOf, navItemsFor, searchHrefFor } from "./nav-items";
 
 describe("isActive", () => {
   it("matches home only exactly", () => {
@@ -53,5 +53,12 @@ describe("counterpartOf", () => {
     expect(counterpartOf("/manga/1", "anime")).toBe("/");
     expect(counterpartOf("/read/mangadex/1/c1", "anime")).toBe("/");
     expect(counterpartOf("/account", "manga")).toBe("/manga");
+  });
+});
+
+describe("isYouPage", () => {
+  it("covers the pages the You menu opens", () => {
+    for (const path of ["/settings", "/friends", "/profile", "/u/abc", "/members", "/messages/1"]) expect(isYouPage(path)).toBe(true);
+    for (const path of ["/", "/browse", "/anime/1", "/list"]) expect(isYouPage(path)).toBe(false);
   });
 });

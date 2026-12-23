@@ -86,3 +86,10 @@ def with_poster(node: dict, viewer: hls.Viewer) -> dict:
 async def search_films(query: str) -> list[dict]:
     q = query.strip().casefold()
     return [n for n in await films() if q and q in n["title"].casefold()]
+
+
+def with_poster_if_film(node: dict, viewer: hls.Viewer | None) -> dict:
+    """`with_poster` for any title: MyAnimeList titles pass through untouched."""
+    if viewer is None or not is_film_id(node["id"]):
+        return node
+    return with_poster(node, viewer)
