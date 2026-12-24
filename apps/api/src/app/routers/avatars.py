@@ -4,6 +4,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+from app import pin
 from app.avatars import (
     MAX_BYTES,
     PRESETS,
@@ -13,10 +14,11 @@ from app.avatars import (
     save_avatar,
 )
 from app.config import get_settings
-from app.deps import CurrentUser, Session, throttle
+from app.deps import CurrentUser, LockedOkUser, Session, throttle
 from app.errors import ApiError
 from app.models import User
 from app.routers.auth import MeOut, build_me
+from app.routers.pin import LockedOkSessionId
 
 router = APIRouter(tags=["avatars"])
 
@@ -75,7 +77,13 @@ async def remove_avatar(user: CurrentUser, session: Session):
 
 
 @router.get("/users/{user_id}/avatar")
-async def get_avatar(user_id: uuid.UUID, _: CurrentUser, session: Session):
+async def get_avatar(
+    user_id: uuid.UUID, viewer: LockedOkUser, sid: LockedOkSessionId, session: Session
+):
+    # A locked TV shows your own picture on its PIN screen, so that one is served before the PIN
+    # is entered. Everyone else's stays behind it.
+    if user_id != viewer.id and await pin.is_locked(session, viewer, sid):
+        raise ApiError(403, "pin_required", "Enter the PIN to use this TV")
     user = await session.get(User, user_id)
     path = avatar_path(get_settings().avatar_dir, user_id)
     if user is None or not user.avatar_uploaded or not path.is_file():

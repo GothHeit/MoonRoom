@@ -173,3 +173,25 @@ async def test_tv_pin_settings_share_the_wrong_guess_limit_and_are_tv_only(clien
     # The phone uses the normal endpoints.
     r = await client.put("/auth/pin/tv", json={"pin": "5678", "current_pin": "1234"}, headers=phone)
     assert r.status_code == 403 and r.json()["error"]["code"] == "pin_only_on_tv"
+
+
+async def test_a_locked_tv_can_load_only_its_own_picture(client, session, tmp_path, monkeypatch):
+    from io import BytesIO
+
+    from PIL import Image
+
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "avatar_dir", str(tmp_path))
+    user, phone = await make_user(session)
+    other, _ = await make_user(session, username="other")
+    buf = BytesIO()
+    Image.new("RGB", (64, 64), "purple").save(buf, "PNG")
+    put = await client.put("/me/avatar", content=buf.getvalue(), headers=phone)
+    assert put.status_code == 200
+    tv, _ = await tv_headers(client, phone)
+    assert (await set_pin(client, phone)).status_code == 204
+    assert (await client.get("/me", headers=tv)).status_code == 403
+    assert (await client.get(f"/users/{user.id}/avatar", headers=tv)).status_code == 200
+    r = await client.get(f"/users/{other.id}/avatar", headers=tv)
+    assert r.status_code == 403 and r.json()["error"]["code"] == "pin_required"
