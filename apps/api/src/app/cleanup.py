@@ -7,6 +7,7 @@ from sqlalchemy import delete, or_
 from app.db import new_session, utcnow
 from app.models import (
     DeviceLogin,
+    EmailConfirmation,
     MalOAuthState,
     PasswordReset,
     RefreshToken,
@@ -38,6 +39,9 @@ async def prune() -> tuple[int, int]:
         )
         await session.execute(
             delete(PasswordReset).where(PasswordReset.expires_at < now - TOKEN_RETENTION)
+        )
+        await session.execute(
+            delete(EmailConfirmation).where(EmailConfirmation.expires_at < now - TOKEN_RETENTION)
         )
         states = await session.execute(
             delete(MalOAuthState).where(MalOAuthState.created_at < now - STATE_RETENTION)

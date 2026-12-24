@@ -27,7 +27,9 @@ export function AuthForm({ endpoint, submitLabel, extra, onChallenge, children }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const body = { ...Object.fromEntries(new FormData(e.currentTarget)), ...extra };
+    const body: Record<string, unknown> = { ...Object.fromEntries(new FormData(e.currentTarget)), ...extra };
+    // An optional field left empty is simply not sent.
+    if (body.email === "") delete body.email;
     setPending(true);
     setError(null);
     const step = await postAuthStep(endpoint, body);

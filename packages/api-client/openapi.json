@@ -1365,6 +1365,34 @@
         "title": "EpisodesOut",
         "type": "object"
       },
+      "FeaturesOut": {
+        "properties": {
+          "email_recovery": {
+            "title": "Email Recovery",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email_recovery"
+        ],
+        "title": "FeaturesOut",
+        "type": "object"
+      },
+      "ForgotIn": {
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "ForgotIn",
+        "type": "object"
+      },
       "FriendOut": {
         "properties": {
           "since": {
@@ -3011,6 +3039,21 @@
           "avatar": {
             "$ref": "#/components/schemas/AvatarOut"
           },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "email_confirmed": {
+            "title": "Email Confirmed",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -3076,7 +3119,9 @@
           "is_admin",
           "avatar",
           "share_activity",
-          "pin_enabled"
+          "pin_enabled",
+          "email",
+          "email_confirmed"
         ],
         "title": "MeOut",
         "type": "object"
@@ -4660,6 +4705,19 @@
       },
       "RegisterIn": {
         "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
           "invite_code": {
             "maxLength": 64,
             "minLength": 1,
@@ -5276,6 +5334,28 @@
         "title": "SessionOut",
         "type": "object"
       },
+      "SetEmailIn": {
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "SetEmailIn",
+        "type": "object"
+      },
       "SettingsIn": {
         "properties": {
           "muted": {
@@ -5724,6 +5804,21 @@
           }
         },
         "title": "TitleArtOut",
+        "type": "object"
+      },
+      "TokenIn": {
+        "properties": {
+          "token": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "TokenIn",
         "type": "object"
       },
       "TokensOut": {
@@ -7046,6 +7141,95 @@
         "summary": "Poll Device Login",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/auth/email/confirm": {
+      "post": {
+        "operationId": "confirm_email_auth_email_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Email",
+        "tags": [
+          "email-recovery"
+        ]
+      }
+    },
+    "/auth/features": {
+      "get": {
+        "operationId": "features_auth_features_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeaturesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Features",
+        "tags": [
+          "email-recovery"
+        ]
+      }
+    },
+    "/auth/forgot-password": {
+      "post": {
+        "operationId": "forgot_password_auth_forgot_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forgot Password",
+        "tags": [
+          "email-recovery"
         ]
       }
     },
@@ -10688,6 +10872,81 @@
         "summary": "Choose Preset",
         "tags": [
           "avatars"
+        ]
+      }
+    },
+    "/me/email": {
+      "delete": {
+        "operationId": "remove_email_me_email_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Email",
+        "tags": [
+          "email-recovery"
+        ]
+      },
+      "put": {
+        "operationId": "set_email_me_email_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetEmailIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Email",
+        "tags": [
+          "email-recovery"
+        ]
+      }
+    },
+    "/me/email/resend": {
+      "post": {
+        "operationId": "resend_confirmation_me_email_resend_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resend Confirmation",
+        "tags": [
+          "email-recovery"
         ]
       }
     },

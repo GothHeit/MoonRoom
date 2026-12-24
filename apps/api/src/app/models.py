@@ -52,6 +52,20 @@ class User(TimestampMixin, Base):
     # password). Kept on the user for now; a later per-profile PIN would move it.
     pin_hash: Mapped[str | None] = mapped_column(String(255), default=None)
     pin_set_at: Mapped[datetime | None] = mapped_column(default=None)
+    # Recovery address, lower-cased. It only receives reset links once email_confirmed_at is set;
+    # a confirmed address belongs to one account (partial unique index).
+    email: Mapped[str | None] = mapped_column(String(254), default=None)
+    email_confirmed_at: Mapped[datetime | None] = mapped_column(default=None)
+
+    __table_args__ = (
+        Index("ix_users_email", "email"),
+        Index(
+            "uq_users_confirmed_email",
+            "email",
+            unique=True,
+            postgresql_where=text("email_confirmed_at IS NOT NULL"),
+        ),
+    )
 
 
 class Invite(TimestampMixin, Base):
@@ -101,6 +115,22 @@ class PasswordReset(TimestampMixin, Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+
+
+class EmailConfirmation(TimestampMixin, Base):
+    """A link sent to an address a user added, to prove they can read it. Only a hash of the
+    token is stored. The address is kept here so a later change invalidates older links."""
+
+    __tablename__ = "email_confirmations"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    email: Mapped[str] = mapped_column(String(254))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime]
     used_at: Mapped[datetime | None]
 

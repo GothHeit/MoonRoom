@@ -70,7 +70,11 @@
     "invalid_reset_link": "Este link de redefinição é inválido, expirou ou já foi usado.",
     "comment_empty": "Escreva alguma coisa primeiro.",
     "comment_too_long": "Use no máximo 1000 caracteres.",
-    "comment_not_found": "Esse comentário não existe mais."
+    "comment_not_found": "Esse comentário não existe mais.",
+    "invalid_confirm_link": "Este link é inválido, expirou ou já foi usado.",
+    "email_taken": "Esse endereço já pertence a outra conta.",
+    "email_unavailable": "A recuperação por email ainda não está configurada.",
+    "nothing_to_confirm": "Não há endereço aguardando confirmação."
   },
   "row": {
     "previous": "Rolar para a esquerda",

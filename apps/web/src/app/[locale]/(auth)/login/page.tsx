@@ -4,6 +4,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { Link } from "@/i18n/navigation";
+import { emailRecoveryOn } from "@/lib/features";
 import { titled } from "@/lib/page-title";
 import { safeNext } from "@/lib/redirect";
 
@@ -33,7 +34,7 @@ export default async function LoginPage({ params, searchParams }: PageProps<"/[l
         </>
       }
     >
-      <LoginForm />
+      <LoginForm emailRecovery={await emailRecoveryOn()} />
     </AuthCard>
   );
 }

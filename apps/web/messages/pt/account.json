@@ -208,6 +208,26 @@
       "close": "Pronto",
       "empty": "Nenhum membro ainda."
     },
-    "menuMembers": "Membros"
+    "menuMembers": "Membros",
+    "email": {
+      "title": "Email para recuperar a senha",
+      "none": "Nenhum email ainda. Adicione um para redefinir a senha sozinho.",
+      "add": "Adicionar email",
+      "address": "Email",
+      "password": "Sua senha",
+      "passwordHint": "Pedimos para que ninguém mais troque seu endereço.",
+      "send": "Enviar link de confirmação",
+      "sending": "Enviando…",
+      "cancel": "Cancelar",
+      "sent": "Link de confirmação enviado. Confira seu email.",
+      "removed": "Email removido.",
+      "pending": "Aguardando confirmação",
+      "pendingBody": "Enviamos um link para {email}. Abra-o para confirmar. Ele vale por 24 horas.",
+      "resend": "Enviar de novo",
+      "change": "Usar outro email",
+      "confirmed": "Confirmado",
+      "confirmedBody": "Os links de redefinição de senha serão enviados para este endereço.",
+      "remove": "Remover email"
+    }
   }
 }

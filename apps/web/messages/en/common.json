@@ -70,7 +70,11 @@
     "invalid_reset_link": "This reset link is invalid, expired or already used.",
     "comment_empty": "Write something first.",
     "comment_too_long": "Keep it under 1000 characters.",
-    "comment_not_found": "That comment is gone."
+    "comment_not_found": "That comment is gone.",
+    "invalid_confirm_link": "This link is invalid, expired or already used.",
+    "email_taken": "That address already belongs to another account.",
+    "email_unavailable": "Email recovery isn't set up yet.",
+    "nothing_to_confirm": "There is no address waiting for confirmation."
   },
   "row": {
     "previous": "Scroll left",

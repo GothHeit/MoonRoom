@@ -15,10 +15,10 @@ import { deviceHeaders, refreshSession } from "./lib/session";
 
 const intl = createIntlMiddleware(routing);
 
-const PUBLIC_PATHS = ["/login", "/register", "/tv/login", "/reset-password"];
+const PUBLIC_PATHS = ["/login", "/register", "/tv/login", "/reset-password", "/forgot-password", "/confirm-email"];
 
 /** Public pages that stay open to a signed-in browser, instead of sending it home. */
-const OPEN_PATHS = ["/reset-password"];
+const OPEN_PATHS = ["/reset-password", "/confirm-email"];
 
 /** The TV mode (/tv) has its own sign-in screen: a code approved on a phone. */
 const isTv = (path: string) => path === "/tv" || path.startsWith("/tv/");

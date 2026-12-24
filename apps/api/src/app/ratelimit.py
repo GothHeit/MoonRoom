@@ -240,6 +240,11 @@ class AuthLimits:
         self.mfa_ip = new("mfa_ip", settings.login_ip_limit, window)
         # Reset links answered to a stranger: wrong or reused tokens, per address.
         self.reset_ip = new("reset_ip", 20, window)
+        # Forgot-password and email-confirmation requests, counted whatever the answer is so the
+        # limit says nothing about which accounts exist: per address, per email text, per user.
+        self.forgot_ip = new("forgot_ip", 8, 3600)
+        self.forgot_email = new("forgot_email", 3, 3600)
+        self.email_user = new("email_user", 6, 3600)
         # Wrong TV PINs. A PIN has only 10^4 to 10^6 values, so a TV session gets a few tries
         # and the account a few more across every TV; successes take their hit back.
         self.pin_session = new("pin_session", 5, 300)
@@ -255,6 +260,9 @@ class AuthLimits:
             self.mfa_user,
             self.mfa_ip,
             self.reset_ip,
+            self.forgot_ip,
+            self.forgot_email,
+            self.email_user,
             self.pin_session,
             self.pin_user,
         )

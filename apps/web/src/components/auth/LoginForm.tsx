@@ -4,10 +4,11 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Field } from "@/components/ui/Field";
+import { Link } from "@/i18n/navigation";
 
 import { AuthForm } from "./AuthForm";
 
-export function LoginForm() {
+export function LoginForm({ emailRecovery = false }: { emailRecovery?: boolean }) {
   const t = useTranslations("login");
   const [mfaToken, setMfaToken] = useState<string | null>(null);
 
@@ -15,7 +16,14 @@ export function LoginForm() {
   return (
     <AuthForm endpoint="login" submitLabel={t("submit")} onChallenge={setMfaToken}>
       <Field label={t("username")} name="username" required autoComplete="username" />
-      <Field label={t("password")} name="password" type="password" required autoComplete="current-password" />
+      <div>
+        <Field label={t("password")} name="password" type="password" required autoComplete="current-password" />
+        {emailRecovery && (
+          <Link href="/forgot-password" className="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-accent hover:underline">
+            {t("forgot")}
+          </Link>
+        )}
+      </div>
     </AuthForm>
   );
 }

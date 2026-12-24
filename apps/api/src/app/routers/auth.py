@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, BackgroundTasks, Request
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
@@ -13,6 +13,7 @@ from app.avatars import AvatarOut, avatar_out
 from app.config import get_settings
 from app.db import utcnow
 from app.deps import ClientIp, CurrentSessionId, CurrentUser, Session, session_check
+from app.emails import Email
 from app.errors import ApiError
 from app.models import Invite, MalLink, RefreshToken, User
 from app.ratelimit import hit
@@ -43,6 +44,8 @@ class RegisterIn(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     invite_code: str = Field(min_length=1, max_length=64)
     locale: Locale = "pt"
+    # Optional recovery address; it still has to be confirmed before it can get reset links.
+    email: Email | None = None
 
 
 class LoginIn(BaseModel):
@@ -95,6 +98,8 @@ class MeOut(BaseModel):
     avatar: AvatarOut
     share_activity: bool
     pin_enabled: bool
+    email: str | None
+    email_confirmed: bool
 
 
 class MeUpdate(BaseModel):
@@ -168,11 +173,19 @@ async def build_me(user: User, session: Session) -> MeOut:
         avatar=avatar_out(user, link.mal_picture if link else None),
         share_activity=user.share_activity,
         pin_enabled=user.pin_hash is not None,
+        email=user.email,
+        email_confirmed=user.email_confirmed_at is not None,
     )
 
 
 @router.post("/auth/register", response_model=TokensOut, status_code=201)
-async def register(body: RegisterIn, session: Session, request: Request, ip: ClientIp):
+async def register(
+    body: RegisterIn,
+    session: Session,
+    request: Request,
+    ip: ClientIp,
+    background: BackgroundTasks,
+):
     limits = request.app.state.auth_limits
     username = body.username.lower()
     await hit((limits.register_ip, ip), (limits.register_user, username))
@@ -200,6 +213,13 @@ async def register(body: RegisterIn, session: Session, request: Request, ip: Cli
     invite.used_by = user.id
     invite.used_at = utcnow()
     audit.info("register user=%s ip=%s", user.id, ip)
+    mailer = getattr(request.app.state, "mailer", None)
+    if body.email and mailer is not None:
+        from app.routers.email_recovery import deliver, start_confirmation
+
+        user.email = body.email
+        mail = await start_confirmation(session, user, mailer)
+        background.add_task(deliver, mailer, mail)
     return await _issue_tokens(session, user, _device(request, ip))
 
 

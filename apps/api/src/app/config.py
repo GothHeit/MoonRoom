@@ -89,6 +89,10 @@ class Settings(BaseSettings):
     # it unset, the feature is off. VAPID_SUBJECT is how push services can reach the operator.
     vapid_private_key: str = ""
     vapid_subject: str = "mailto:admin@moonroom.stream"
+    # Password recovery by email. Without a key the feature is off: nothing is sent and the web
+    # app hides the forgot-password link and the email fields.
+    resend_api_key: str = ""
+    mail_from: str = "Moonroom <no-reply@mail.moonroom.stream>"
 
     # Open watch-together rooms one person may host.
     max_rooms_per_host: int = 3

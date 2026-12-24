@@ -4,6 +4,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { RegisterForm } from "@/components/auth/RegisterForm";
 import { Link } from "@/i18n/navigation";
+import { emailRecoveryOn } from "@/lib/features";
 import { titled } from "@/lib/page-title";
 import { safeNext } from "@/lib/redirect";
 
@@ -32,7 +33,7 @@ export default async function RegisterPage({ params, searchParams }: PageProps<"
         </>
       }
     >
-      <RegisterForm initialCode={typeof invite === "string" ? invite : undefined} />
+      <RegisterForm initialCode={typeof invite === "string" ? invite : undefined} askEmail={await emailRecoveryOn()} />
     </AuthCard>
   );
 }

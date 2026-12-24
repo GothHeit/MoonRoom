@@ -25,6 +25,8 @@ const idOf = (username) => (username === "kafka" ? "1" : `id-${username}`);
 const userOf = (token) => USER_OF_TAG[/^access-((?:linked-|expired-|owner-)?)/.exec(token ?? "")?.[1] ?? ""] ?? "kafka";
 // The TV sign-in code flow: a test approves the pending code for an account.
 let resetSpent = false;
+let emailConfirmed = false;
+let myEmail = null;
 let deviceApproved = null;
 let devicePending = false;
 
@@ -219,6 +221,29 @@ createServer(async (req, res) => {
     const id = url.pathname.split("/")[3];
     return send(201, { token: "good-token", locale: id === "id-friend" ? "pt" : "en", expires_at: new Date(Date.now() + 3600_000).toISOString() });
   }
+  // Recovery by email: on, with "good-email-token" confirming once.
+  if (url.pathname === "/auth/features") return send(200, { email_recovery: true });
+  if (url.pathname === "/auth/forgot-password") {
+    await body(req);
+    return send(204);
+  }
+  if (url.pathname === "/auth/email/confirm") {
+    const { token: given } = await body(req);
+    if (given !== "good-email-token" || emailConfirmed) return send(400, error("invalid_confirm_link"));
+    emailConfirmed = true;
+    return send(204);
+  }
+  if (url.pathname === "/me/email") {
+    if (!authed) return send(401, error("not_authenticated"));
+    if (req.method === "PUT") {
+      const { email, password } = await body(req);
+      if (password !== "password123") return send(403, error("wrong_password"));
+      myEmail = email;
+      return send(204);
+    }
+    myEmail = null;
+    return send(204);
+  }
   if (url.pathname === "/auth/password-reset/check") {
     const { token: given } = await body(req);
     return given === "good-token" && !resetSpent ? send(200, { username: "friend", expires_at: "2027-01-01T00:00:00Z" }) : send(400, error("invalid_reset_link"));
@@ -245,6 +270,8 @@ createServer(async (req, res) => {
       is_admin: username === "owner",
       avatar: { kind: "none", version: 0 },
       share_activity: true,
+      email: myEmail,
+      email_confirmed: false,
     });
   }
   if (url.pathname === "/me/sessions" || url.pathname.startsWith("/me/sessions/")) {

@@ -208,6 +208,26 @@
       "close": "Done",
       "empty": "No members yet."
     },
-    "menuMembers": "Members"
+    "menuMembers": "Members",
+    "email": {
+      "title": "Email for password recovery",
+      "none": "No email yet. Add one so you can reset your password by yourself.",
+      "add": "Add email",
+      "address": "Email",
+      "password": "Your password",
+      "passwordHint": "We ask so nobody else can swap your address.",
+      "send": "Send confirmation link",
+      "sending": "Sending…",
+      "cancel": "Cancel",
+      "sent": "Confirmation link sent. Check your email.",
+      "removed": "Email removed.",
+      "pending": "Waiting for confirmation",
+      "pendingBody": "We sent a link to {email}. Open it to confirm. It works for 24 hours.",
+      "resend": "Send again",
+      "change": "Use another email",
+      "confirmed": "Confirmed",
+      "confirmedBody": "Password reset links will go to this address.",
+      "remove": "Remove email"
+    }
   }
 }

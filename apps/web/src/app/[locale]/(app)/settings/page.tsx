@@ -8,11 +8,13 @@ import { MalSection } from "@/components/account/MalSection";
 import { PushForm } from "@/components/account/PushForm";
 import { PlaybackForm } from "@/components/account/PlaybackForm";
 import { PinPanel } from "@/components/account/PinPanel";
+import { EmailPanel } from "@/components/account/EmailPanel";
 import { PasswordForm } from "@/components/account/PasswordForm";
 import { PreferencesForm } from "@/components/account/PreferencesForm";
 import { SessionsPanel } from "@/components/account/SessionsPanel";
 import { TwoFactorPanel } from "@/components/account/TwoFactorPanel";
 import { ButtonLink } from "@/components/ui/Button";
+import { emailRecoveryOn } from "@/lib/features";
 import { serverApi, unwrap } from "@/lib/server-api";
 import { titled } from "@/lib/page-title";
 
@@ -54,6 +56,7 @@ export default async function SettingsPage({ params, searchParams }: PageProps<"
   const { mal } = await searchParams;
 
   const api = await serverApi();
+  const emailOn = await emailRecoveryOn();
   const [me, malStatus, sessions, notifications, twoFactor, playback, push] = await Promise.all([
     unwrap(api.GET("/me"), locale),
     unwrap(api.GET("/me/mal"), locale),
@@ -141,6 +144,12 @@ export default async function SettingsPage({ params, searchParams }: PageProps<"
         <Section title={t("password.title")}>
           <PasswordForm />
         </Section>
+
+        {emailOn && (
+          <Section title={t("email.title")}>
+            <EmailPanel email={me.email} confirmed={me.email_confirmed} />
+          </Section>
+        )}
 
         <Section title={t("twoFactor.title")}>
           <TwoFactorPanel status={twoFactor} />

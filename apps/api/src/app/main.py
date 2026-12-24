@@ -16,6 +16,7 @@ from app.config import get_settings
 from app.errors import install_error_handlers
 from app.languages import LanguageChecks
 from app.logs import install_logging
+from app.mail import make_mailer
 from app.mal.account import MalAccounts
 from app.mal.client import MalClient
 from app.manga import load_manga_sources
@@ -31,6 +32,7 @@ from app.routers import (
     chats,
     comments,
     device_login,
+    email_recovery,
     friends,
     home,
     invites,
@@ -100,6 +102,7 @@ async def lifespan(app: FastAPI):
     db.init_engine(settings.database_url)
     async with httpx.AsyncClient(follow_redirects=True) as http:
         app.state.http = http
+        app.state.mailer = make_mailer(settings, http)
         app.state.shared_cache = SharedCache(settings.redis_url)
         app.state.mal = MalClient(
             settings.mal_client_id, http, settings.mal_api_base, app.state.shared_cache
@@ -221,6 +224,7 @@ def create_app() -> FastAPI:
         chats,
         invites,
         password_reset,
+        email_recovery,
         anime,
         manga,
         mal,

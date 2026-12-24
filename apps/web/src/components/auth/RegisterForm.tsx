@@ -6,7 +6,7 @@ import { Field } from "@/components/ui/Field";
 
 import { AuthForm } from "./AuthForm";
 
-export function RegisterForm({ initialCode }: { initialCode?: string }) {
+export function RegisterForm({ initialCode, askEmail = false }: { initialCode?: string; askEmail?: boolean }) {
   const t = useTranslations("register");
   const locale = useLocale();
   return (
@@ -27,6 +27,9 @@ export function RegisterForm({ initialCode }: { initialCode?: string }) {
         pattern="[A-Za-z0-9_]{3,32}"
         hint={t("usernameHint")}
       />
+      {askEmail && (
+        <Field label={t("email")} name="email" type="email" autoComplete="email" inputMode="email" maxLength={254} hint={t("emailHint")} />
+      )}
       <Field
         label={t("password")}
         name="password"
