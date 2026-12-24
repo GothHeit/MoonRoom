@@ -140,6 +140,11 @@ fetches Portuguese synopses from an unlicensed site, so keep it `false` outside 
 episodes whose sharp copy has none: each file is synced to the copy's own track and only offered
 when it fits. Machine-translated files are never used. Keep it empty outside this deployment.
 
+`RESEND_API_KEY` turns on password recovery by email: friends can add and confirm an address in
+Settings and ask for a reset link on the sign-in page. With it empty the feature is hidden.
+`MAIL_FROM` is the sender (default `Moonroom <no-reply@mail.moonroom.stream>`); the domain must be
+verified in Resend. Quote it in `.env` because of the space and the angle brackets.
+
 Unless a viewer picks a source by hand in the player, each episode plays from the best version
 for them across every enabled source, in this order: playable, their audio (a dub in the language
 they chose in Settings, else the original), their subtitles (soft over burned-in), then quality

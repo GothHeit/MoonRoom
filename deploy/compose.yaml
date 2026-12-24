@@ -56,6 +56,8 @@ services:
       MANGA_CACHE_MAX_MB: ${MANGA_CACHE_MAX_MB:-20480}
       PT_SYNOPSIS_SCRAPE: ${PT_SYNOPSIS_SCRAPE:-false}
       OPENSUBTITLES_USER_AGENT: ${OPENSUBTITLES_USER_AGENT:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: "${MAIL_FROM:-Moonroom <no-reply@mail.moonroom.stream>}"
       # Only Caddy can reach the API, and it writes the real client address.
       TRUST_PROXY_HEADERS: "true"
       API_DOCS: "false"
