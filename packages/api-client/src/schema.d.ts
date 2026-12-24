@@ -1965,6 +1965,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tv/playback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tv Playback */
+        post: operations["tv_playback_tv_playback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/lookup": {
         parameters: {
             query?: never;
@@ -4460,6 +4477,29 @@ export interface components {
              * @constant
              */
             token_type: "bearer";
+        };
+        /** TvPlaybackIn */
+        TvPlaybackIn: {
+            /** Ahead S */
+            ahead_s: number;
+            /** Anime Id */
+            anime_id: number;
+            /** Bandwidth Mbps */
+            bandwidth_mbps: number;
+            /** Copy Mbps */
+            copy_mbps: number;
+            /** Dropped Frames */
+            dropped_frames: number;
+            /** Errors */
+            errors?: {
+                [key: string]: number;
+            };
+            /** Position S */
+            position_s: number;
+            /** Stalled S */
+            stalled_s: number;
+            /** Stalls */
+            stalls: number;
         };
         /**
          * TwoFactorConfirmIn
@@ -8207,6 +8247,37 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["EndpointIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tv_playback_tv_playback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TvPlaybackIn"];
             };
         };
         responses: {

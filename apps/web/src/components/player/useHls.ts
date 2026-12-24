@@ -80,7 +80,7 @@ type Options = {
   /** Called to ask for the stream again, after the original HEVC failed to decode. */
   onRetry: () => void;
   onFail: () => void;
-  /** Told about every player error, fatal or not, by its hls.js name (for the TV's health log). */
+  /** Told about every player error, fatal or not, by its hls.js name (for the TV's playback reports). */
   onError?: (details: string, fatal: boolean) => void;
   /** Buffer less, for a device short on memory (the TV). */
   lowMemory?: boolean;
@@ -258,6 +258,12 @@ export function useHls({ video, url, kind, defaultAudio, maxHeight = null, castU
     if (hlsRef.current) hlsRef.current.audioTrack = id;
   }, []);
 
+  /** The playing copy's average bitrate and the measured bandwidth, in bits per second. */
+  const rates = useCallback(() => {
+    const hls = hlsRef.current;
+    return { copy: hls?.levels[hls.currentLevel]?.averageBitrate ?? 0, bandwidth: hls?.bandwidthEstimate || 0 };
+  }, []);
+
   const airPlay = airPlaySupported() && castUrl ? { active: wireless, open: openAirPlay } : null;
-  return { qualities, quality, chooseQuality, audioTracks, audioTrack, chooseAudio, airPlay };
+  return { qualities, quality, chooseQuality, audioTracks, audioTrack, chooseAudio, airPlay, rates };
 }

@@ -17,6 +17,7 @@ from app.library.ingest import (
     Manifest,
     Options,
     audio_codec_tag,
+    bandwidth,
     chapter_skips,
     clean_vtt,
     codec_tag,
@@ -26,7 +27,18 @@ from app.library.ingest import (
     ingest,
     load_manifest,
     pick_audio,
+    probe,
     subtitle_order,
+)
+from app.library.lighter import (
+    LighterOptions,
+    add_lighter,
+    check_aligned,
+    encode_args,
+    find_film,
+    hdr_metadata,
+    hdr_sei,
+    segment_starts,
 )
 from app.library.scan import scan, write_log
 from app.main import app as fastapi_app
@@ -558,3 +570,95 @@ async def test_film_shows_in_search_and_details_and_plays(client, session, films
     master = await client.get(play["url"], headers=headers)
     variants = [line for line in master.text.splitlines() if line.startswith("hls?u=file")]
     assert len(variants) == 1
+
+
+HDR = (
+    "hdr10=1:repeat-headers=1:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:"
+    "master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,50):"
+    "max-cll=1000,400"
+)
+
+
+@pytest.fixture(scope="module")
+def heavy_film(tmp_path_factory) -> tuple[Path, Path]:
+    """An HDR film of three uneven segments, given a lighter copy: (library, episode folder)."""
+    originals = tmp_path_factory.mktemp("Heavy")
+    subprocess.run(
+        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+         "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=24000/1001:duration=16",
+         "-f", "lavfi", "-i", "sine=frequency=440:duration=16",
+         "-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p10le",
+         "-x265-params", f"log-level=error:keyint=80:bframes=3:bitrate=1500:{HDR}",
+         "-c:a", "aac", str(originals / "Heavy.mkv")],
+        check=True,
+    )  # fmt: skip
+    root = tmp_path_factory.mktemp("heavy-library")
+    manifest = load_manifest(originals, None, {"film": True, "title": "Heavy"})
+    ingest(originals, root, manifest, Options(), log=lambda _: None)
+    episode = find_film(root, "heavy")
+    options = LighterOptions(mbps=0.3, encoder="cpu")
+    assert add_lighter(episode, options, log=lambda _: None) is True
+    assert add_lighter(episode, options, log=lambda _: None) is False
+    return root, episode
+
+
+@needs_ffmpeg
+def test_lighter_copy_shares_the_timeline_and_keeps_hdr(heavy_film: tuple[Path, Path]):
+    _, episode = heavy_film
+    original, light = episode / "hevc", episode / "hevc-light"
+    starts = segment_starts(original)
+    assert len(starts) == 3
+    assert segment_starts(light) == pytest.approx(starts, abs=0.002)
+    assert bandwidth(light)[1] < bandwidth(original)[1] / 2
+    # Written into the init segment, so it holds for encoders that leave it out too.
+    assert hdr_sei(hdr_metadata(original)) in (light / "init.mp4").read_bytes()
+    assert hdr_sei(hdr_metadata(light)) == hdr_sei(hdr_metadata(original)) != b""
+    video = probe(light / "index.m3u8")["streams"][0]
+    assert (video["color_transfer"], video["pix_fmt"]) == ("smpte2084", "yuv420p10le")
+
+    meta = read_json(episode / EPISODE_META)
+    assert meta["variants"] == ["hevc", "hevc-light"] and meta["duration"] > 15
+    master = (episode / "master.m3u8").read_text()
+    assert master.index("hevc/index.m3u8") < master.index("hevc-light/index.m3u8")
+    assert not list(episode.glob(".*partial"))
+
+
+@needs_ffmpeg
+def test_lighter_copy_is_refused_when_it_would_not_help(heavy_film: tuple[Path, Path]):
+    root, episode = heavy_film
+    before = (episode / "master.m3u8").read_text()
+    with pytest.raises(IngestError, match="too close"):
+        add_lighter(episode, LighterOptions(mbps=5, encoder="cpu", force=True))
+    with pytest.raises(IngestError, match="films there: 'Heavy'"):
+        find_film(root, "Other")
+    assert (episode / "master.m3u8").read_text() == before
+
+
+@needs_ffmpeg
+def test_failed_lighter_copy_leaves_the_film_as_it_was(heavy_film, monkeypatch):
+    _, episode = heavy_film
+    before = sorted(p.name for p in episode.iterdir())
+    monkeypatch.setattr("app.library.lighter.encode_args", lambda *_: ["ffmpeg", "-nonsense"])
+    with pytest.raises(IngestError):
+        add_lighter(episode, LighterOptions(mbps=0.3, force=True), log=lambda _: None)
+    assert sorted(p.name for p in episode.iterdir()) == before
+
+
+def test_lighter_copy_uses_the_graphics_card_by_default(tmp_path: Path):
+    video = {
+        "codec_name": "hevc", "profile": "Main 10", "pix_fmt": "yuv420p10le",
+        "avg_frame_rate": "24/1", "color_transfer": "smpte2084",
+    }  # fmt: skip
+    args = encode_args(tmp_path, video, [0.0, 6.0, 11.5], tmp_path, LighterOptions(speed=3))
+    line = " ".join(args)
+    assert "-hwaccel cuda" in line and "-c:v hevc_nvenc" in line and "-rc cbr" in line
+    assert "-profile:v main10" in line and "-b:v 11000k" in line and "-readrate 3" in line
+    assert "-color_trc smpte2084" in line
+    assert "-force_key_frames 0.0000,5.9792,11.4792" in line
+
+
+def test_lighter_copy_off_the_timeline_is_refused():
+    check_aligned([0.0, 6.0], [0.0, 6.01], 1 / 24)
+    for light in ([0.0, 6.04], [0.0]):
+        with pytest.raises(IngestError, match="lighter copy"):
+            check_aligned([0.0, 6.0], light, 1 / 24)

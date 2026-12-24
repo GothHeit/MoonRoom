@@ -23,6 +23,11 @@ describe("isProxyPathAllowed", () => {
     }
   });
 
+  it("allows the TV playback report and nothing else under /tv", () => {
+    expect(isProxyPathAllowed(["tv", "playback"])).toBe(true);
+    for (const path of [["tv"], ["tv", "x"], ["tv", "playback", "x"]]) expect(isProxyPathAllowed(path)).toBe(false);
+  });
+
   it("allows the TV PIN routes and nothing else under it", () => {
     for (const path of [["auth", "pin"], ["auth", "pin", "unlock"], ["auth", "pin", "lock"], ["auth", "pin", "remove"], ["auth", "pin", "tv"], ["auth", "pin", "tv", "remove"]]) {
       expect(isProxyPathAllowed(path)).toBe(true);

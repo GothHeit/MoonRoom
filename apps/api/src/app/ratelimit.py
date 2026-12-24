@@ -303,6 +303,8 @@ ACTION_RULES: dict[str, tuple[int, float]] = {
     "device_code": (20, 600),
     "push_test": (10, 600),
     "push_subscribe": (30, 600),
+    # The TV player's reports: one every 30 s while a library title plays.
+    "tv_playback": (60, 600),
     "room_chat": (40, 60),
     # Posting, editing or replying to a comment, and reacting to one.
     "comment": (30, 600),

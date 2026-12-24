@@ -222,6 +222,26 @@ for a library that is converted once and watched many times. `--preset` and `--c
    library" in the player's source menu. New conversions show up within a minute, without a
    restart.
 
+**Films.** A folder with one video and `film = true` (plus `title`, `year` and `synopsis`) in its
+`moonroom.toml` becomes a film: only repackaged, never re-encoded. A 4K film can need more than a
+TV's Wi-Fi carries in its busy scenes, and then it stops to load. A lighter copy fixes that: the
+same resolution and HDR at 11 Mbps, which the player drops to by itself when the connection dips
+and leaves again when it recovers. Add one to a film already in the library, by title or id:
+
+```sh
+uv run python -m app.library lighter "Dune: Part Two" --out /mnt/d/moonroom-library --dry-run
+uv run python -m app.library lighter "Dune: Part Two" --out /mnt/d/moonroom-library --speed 3
+```
+
+The first line only shows the film's bitrate; one that is light enough already is refused. The copy
+is made on the NVIDIA card. `--speed 3` holds it to three times playback speed, which keeps the PC
+quieter; leave it out to go as fast as it can. It takes about 5 GB per hour of film. The film can be
+watched meanwhile, and the copy only joins it once it is complete and checked against the original.
+`--encoder cpu` works without the card but is far slower. `ingest --film --lighter` does both steps.
+
+While a library title plays on the TV app, the API log gets a line every 30 s with its buffer,
+bandwidth, the copy in use and any stalls: `docker compose logs api | grep "tv playback"`.
+
 **Two library folders.** When one disk fills up, start a second folder and add
 `compose.library-more.yaml` to `COMPOSE_FILE` with `LIBRARY_DIR_2` pointing at it. A title is
 served from whichever folder holds it, so you can simply move a title's folder (`<mal id>/`)

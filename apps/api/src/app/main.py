@@ -32,6 +32,7 @@ from app.routers import (
     chats,
     comments,
     device_login,
+    diagnostics,
     email_recovery,
     friends,
     home,
@@ -235,6 +236,7 @@ def create_app() -> FastAPI:
         home,
         notifications,
         push,
+        diagnostics,
     ):
         app.include_router(module.router)
     return app

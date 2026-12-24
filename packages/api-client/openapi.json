@@ -5850,6 +5850,83 @@
         "title": "TokensOut",
         "type": "object"
       },
+      "TvPlaybackIn": {
+        "properties": {
+          "ahead_s": {
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Ahead S",
+            "type": "number"
+          },
+          "anime_id": {
+            "minimum": 0.0,
+            "title": "Anime Id",
+            "type": "integer"
+          },
+          "bandwidth_mbps": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Bandwidth Mbps",
+            "type": "number"
+          },
+          "copy_mbps": {
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Copy Mbps",
+            "type": "number"
+          },
+          "dropped_frames": {
+            "minimum": 0.0,
+            "title": "Dropped Frames",
+            "type": "integer"
+          },
+          "errors": {
+            "maxProperties": 12,
+            "patternProperties": {
+              "^\\w+$": {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              }
+            },
+            "propertyNames": {
+              "maxLength": 40
+            },
+            "title": "Errors",
+            "type": "object"
+          },
+          "position_s": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Position S",
+            "type": "number"
+          },
+          "stalled_s": {
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Stalled S",
+            "type": "number"
+          },
+          "stalls": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Stalls",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "anime_id",
+          "position_s",
+          "ahead_s",
+          "copy_mbps",
+          "bandwidth_mbps",
+          "stalls",
+          "stalled_s",
+          "dropped_frames"
+        ],
+        "title": "TvPlaybackIn",
+        "type": "object"
+      },
       "TwoFactorConfirmIn": {
         "description": "Changing two-factor settings needs the password and a current code.",
         "properties": {
@@ -11892,6 +11969,45 @@
         "summary": "Unsubscribe",
         "tags": [
           "push"
+        ]
+      }
+    },
+    "/tv/playback": {
+      "post": {
+        "operationId": "tv_playback_tv_playback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TvPlaybackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Tv Playback",
+        "tags": [
+          "tv"
         ]
       }
     },

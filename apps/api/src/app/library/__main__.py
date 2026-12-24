@@ -1,14 +1,25 @@
 """python -m app.library ingest <folder> --out <library> [--mal-id N] [--dry-run]
 python -m app.library scan <tree> --out <library> [--dry-run]
+python -m app.library lighter <film> --out <library> [--mbps N] [--speed N] [--dry-run]
 
 Converts a folder of episodes (ingest), or every folder with a moonroom.toml under a tree
-(scan), for the `local` video source. See deploy/README.md."""
+(scan), for the `local` video source, and gives a film there a lighter copy (lighter).
+See deploy/README.md."""
 
 import argparse
 import os
 from pathlib import Path
 
-from app.library.ingest import IngestError, Options, find_episodes, ingest, load_manifest
+from app.library import EPISODE_META, read_json, title_dir
+from app.library.ingest import (
+    IngestError,
+    Options,
+    bandwidth,
+    find_episodes,
+    ingest,
+    load_manifest,
+)
+from app.library.lighter import LighterOptions, add_lighter, find_film
 from app.library.scan import scan, write_log
 
 
@@ -36,6 +47,22 @@ def _encoding(cmd: argparse.ArgumentParser) -> None:
     )
 
 
+def _lighter_flags(cmd: argparse.ArgumentParser) -> None:
+    cmd.add_argument(
+        "--mbps", type=float, default=LighterOptions.mbps,
+        help=f"bitrate of a film's lighter copy (default {LighterOptions.mbps:g})",
+    )  # fmt: skip
+    cmd.add_argument(
+        "--speed", type=float, default=LighterOptions.speed,
+        help="make the lighter copy at most this many times faster than playback, to keep the "
+        "machine quiet (default: as fast as it goes)",
+    )  # fmt: skip
+    cmd.add_argument(
+        "--encoder", choices=["gpu", "cpu"], default=LighterOptions.encoder,
+        help="what makes the lighter copy: an NVIDIA card (default) or the processor",
+    )  # fmt: skip
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app.library")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -56,6 +83,17 @@ def main() -> None:
     cmd.add_argument("--episodes", help="only these episode numbers, e.g. 1,2,5")
     _encoding(cmd)
     cmd.add_argument("--dry-run", action="store_true", help="only show the episode mapping")
+    cmd.add_argument(
+        "--lighter", action="store_true",
+        help="also give a film a lighter copy for slow connections",
+    )  # fmt: skip
+    _lighter_flags(cmd)
+    light = commands.add_parser("lighter", help="give a film in the library a lighter copy")
+    light.add_argument("film", help="its title or id")
+    _out(light)
+    _lighter_flags(light)
+    light.add_argument("--force", action="store_true", help="make the copy again")
+    light.add_argument("--dry-run", action="store_true", help="only show the film's bitrate")
     walk = commands.add_parser("scan", help="convert every folder with a moonroom.toml in a tree")
     walk.add_argument("tree", type=Path, help="top folder of the originals (read only)")
     _out(walk)
@@ -66,6 +104,8 @@ def main() -> None:
     try:
         if args.command == "scan":
             _scan(args)
+        elif args.command == "lighter":
+            _lighter(args)
         else:
             _ingest(args)
     except IngestError as e:
@@ -86,6 +126,23 @@ def _scan(args: argparse.Namespace) -> None:
     )
     if report.failed:
         raise SystemExit(1)
+
+
+def _lighter_options(args: argparse.Namespace) -> LighterOptions:
+    return LighterOptions(mbps=args.mbps, encoder=args.encoder, speed=args.speed, force=args.force)
+
+
+def _lighter(args: argparse.Namespace) -> None:
+    if args.out is None:
+        raise IngestError("Pass --out or set LOCAL_LIBRARY_DIR")
+    episode = find_film(args.out, args.film)
+    if args.dry_run:
+        for variant in (read_json(episode / EPISODE_META) or {}).get("variants", []):
+            peak, average = bandwidth(episode / variant)
+            print(f"{variant}: {average / 1e6:.1f} Mbps on average, {peak / 1e6:.1f} at its peak")
+        return
+    added = add_lighter(episode, _lighter_options(args))
+    print("Done: lighter copy added" if added else "It already has a lighter copy")
 
 
 def _ingest(args: argparse.Namespace) -> None:
@@ -113,8 +170,12 @@ def _ingest(args: argparse.Namespace) -> None:
         raise IngestError("Pass --out or set LOCAL_LIBRARY_DIR")
     only = {int(n) for n in args.episodes.split(",")} if args.episodes else None
     options = Options(force=args.force, preset=args.preset, crf=args.crf)
+    if args.lighter and not manifest.film:
+        raise IngestError("--lighter is for films")
     result = ingest(args.folder, args.out, manifest, options, only)
     print(f"Done: {result.converted} episode(s) converted")
+    if args.lighter:
+        add_lighter(title_dir(args.out, manifest.mal_id, "sub") / "1", _lighter_options(args))
 
 
 if __name__ == "__main__":
