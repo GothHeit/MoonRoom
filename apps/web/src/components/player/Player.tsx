@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { Link, useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/api";
+import { isLibraryTitle } from "@/lib/catalog";
 import { AUTO_SOURCE, onwardStream } from "@/lib/pick-stream";
 import { warmPlayback } from "@/lib/warm-playback";
 import { watchHref, type Lang, type StreamChoice } from "@/lib/watch-target";
@@ -85,6 +86,7 @@ const CAPTIONS_CLEAR = "var(--captions-clear, 9rem)";
 
 export function Player(props: Props) {
   const { source, animeId, episode, title, episodes, lang, startAt, subtitleLang, room, showSkips } = props;
+  const film = isLibraryTitle(animeId);
   const t = useTranslations("player");
   const spoken = useSpokenName();
   const locale = useLocale();
@@ -488,7 +490,7 @@ export function Player(props: Props) {
       />
 
       {error && (
-        <ErrorPanel error={error} backHref={backHref} onRetry={retry} others={others} names={names} onSwitch={switchStream} />
+        <ErrorPanel error={error} film={film} backHref={backHref} onRetry={retry} others={others} names={names} onSwitch={switchStream} />
       )}
 
       <div
@@ -505,7 +507,7 @@ export function Player(props: Props) {
           <h1 className="min-w-0">
             <span className="block truncate text-xl leading-tight">{title}</span>
             <span className="block truncate font-sans text-sm tracking-normal text-soft">
-              {t("episode", { episode })}
+              {!film && t("episode", { episode })}
               {!automatic && answered !== source && (
                 <span className="ml-2">· {t("fallbackSource", { source: playingName })}</span>
               )}
@@ -586,7 +588,7 @@ export function Player(props: Props) {
       {!error && waiting && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center short:pb-10" role="status">
           <span className="h-12 w-12 animate-spin rounded-full border-4 border-white/20 border-t-accent" />
-          <span className="sr-only">{t("loading")}</span>
+          <span className="sr-only">{t(film ? "loadingFilm" : "loading")}</span>
         </div>
       )}
 
@@ -687,13 +689,14 @@ export function Player(props: Props) {
       {ended && !error && (
         <EndCard
           next={next}
+          film={film}
           countdown={countdown}
           autoNext={autoNext}
           backHref={backHref}
           onPlayNext={goNext}
           onCancelCountdown={() => setCountdown(null)}
           strip={strip}
-          comments={commentSummary ? { summary: commentSummary, part: tc("episode", { n: episode }), onOpen: openComments } : null}
+          comments={commentSummary ? { summary: commentSummary, part: film ? tc("film") : tc("episode", { n: episode }), onOpen: openComments } : null}
         />
       )}
 

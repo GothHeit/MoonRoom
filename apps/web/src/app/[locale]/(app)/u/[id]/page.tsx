@@ -7,7 +7,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { PosterCard } from "@/components/ui/PosterCard";
 import { Row } from "@/components/ui/Row";
 import { CoverCard } from "@/components/manga/CoverCard";
-import { animeHref, posterOf } from "@/lib/catalog";
+import { animeHref, captionOf, isLibraryTitle, posterOf } from "@/lib/catalog";
 import { genreName } from "@/lib/genres";
 import { coverOf, mangaHref } from "@/lib/manga";
 import { titled } from "@/lib/page-title";
@@ -87,14 +87,14 @@ export default async function ProfilePage({ params }: PageProps<"/[locale]/u/[id
           {profile.watching!.length > 0 && (
             <Row title={t("watching")} itemClassName={ITEM} className={BLEED}>
               {profile.watching!.map(({ anime, episode }) => (
-                <PosterCard key={anime.id} href={animeHref(anime.id)} title={anime.title} image={posterOf(anime)} caption={t("episode", { n: episode })} />
+                <PosterCard key={anime.id} href={animeHref(anime.id)} title={anime.title} image={posterOf(anime)} caption={isLibraryTitle(anime.id) ? captionOf(anime) : t("episode", { n: episode })} />
               ))}
             </Row>
           )}
           {profile.recent!.length > 0 && (
             <Row title={t("recent")} itemClassName={ITEM} className={BLEED}>
               {profile.recent!.map(({ anime, episode }) => (
-                <PosterCard key={anime.id} href={animeHref(anime.id)} title={anime.title} image={posterOf(anime)} caption={t("finished", { n: episode })} />
+                <PosterCard key={anime.id} href={animeHref(anime.id)} title={anime.title} image={posterOf(anime)} caption={isLibraryTitle(anime.id) ? captionOf(anime) : t("finished", { n: episode })} />
               ))}
             </Row>
           )}

@@ -7,6 +7,7 @@ import { Player, type Lang } from "@/components/player/Player";
 import { resumePosition } from "@/components/player/progress";
 import { styleOf } from "@/components/player/subtitleStyle";
 import { APP_NAME } from "@/lib/brand";
+import { isLibraryTitle } from "@/lib/catalog";
 import { onwardStream } from "@/lib/pick-stream";
 import { serverApi, unwrap } from "@/lib/server-api";
 
@@ -27,7 +28,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id, episode, locale } = await params;
   const { animeId, ep } = parseIds(id, episode);
   const [{ data }, t] = await Promise.all([details(animeId), getTranslations({ locale, namespace: "player" })]);
-  return { title: data ? `${data.title} · ${t("episode", { episode: ep })} · ${APP_NAME}` : APP_NAME };
+  const part = isLibraryTitle(animeId) ? null : t("episode", { episode: ep });
+  return { title: [data?.title, data && part, APP_NAME].filter(Boolean).join(" · ") };
 }
 
 export default async function WatchPage({ params, searchParams }: Params) {

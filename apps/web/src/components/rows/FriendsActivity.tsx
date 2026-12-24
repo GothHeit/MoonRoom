@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 
 import { PosterCard } from "@/components/ui/PosterCard";
 import { Row } from "@/components/ui/Row";
-import { animeHref, posterOf } from "@/lib/catalog";
+import { animeHref, isLibraryTitle, posterOf } from "@/lib/catalog";
 import type { ActivityOut } from "@/lib/friends";
 
 /** What friends finished lately. Renders nothing when there is none. */
@@ -18,7 +18,7 @@ export async function FriendsActivity({ items }: { items: ActivityOut[] }) {
             href={animeHref(anime.id)}
             title={anime.title}
             image={posterOf(anime)}
-            caption={t("activityLine", { name: user.username, n: episode })}
+            caption={isLibraryTitle(anime.id) ? t("activityFilm", { name: user.username }) : t("activityLine", { name: user.username, n: episode })}
           />
         ))}
       </Row>

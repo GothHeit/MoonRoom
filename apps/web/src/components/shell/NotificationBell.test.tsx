@@ -127,4 +127,11 @@ describe("NotificationBell", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load notifications.");
     expect(screen.getByText("ana wants to be your friend")).toBeInTheDocument();
   });
+
+  it("names a film alone in a room invite", async () => {
+    client.GET.mockResolvedValue({ data: { items: [{ ...room, anime_id: 2_000_000_001, title: "Dune", episode: 1 }], unread: 1 } });
+    renderBell();
+    fireEvent.click(await screen.findByRole("button", { name: "Notifications, 1 unread" }));
+    expect(await screen.findByText("Dune")).toBeInTheDocument();
+  });
 });

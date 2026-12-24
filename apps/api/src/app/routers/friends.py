@@ -16,7 +16,7 @@ from app.avatars import AvatarOut, avatar_out
 from app.db import utcnow
 from app.deps import CurrentSessionId, CurrentUser, Session, throttle
 from app.errors import ApiError
-from app.films import with_poster_if_film
+from app.films import for_viewer
 from app.mal.client import MalClient, is_safe
 from app.models import Friendship, MalLink, MangaProgress, User, WatchProgress
 from app.notifications import forget_pair, notify, withdraw
@@ -190,7 +190,7 @@ async def _cards(
     """Cards for the titles MAL can describe, leaving out adult ones for a viewer who hides them."""
     found = await asyncio.gather(*(soft(mal.details(i), "friends: details") for i in ids))
     return {
-        i: AnimeCard.from_node(with_poster_if_film(node, viewer))
+        i: AnimeCard.from_node(for_viewer(node, viewer))
         for i, node in zip(ids, found, strict=True)
         if node is not None and (allow_nsfw or is_safe(node))
     }

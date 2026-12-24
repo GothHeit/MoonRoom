@@ -25,10 +25,10 @@ from typing import Any
 
 from app.library import (
     EPISODE_META,
+    FILM_STILL,
     FONT_INDEX,
     FONTS_DIR,
     MASTER,
-    POSTER,
     THUMBNAIL,
     TITLE_META,
     film_id,
@@ -461,15 +461,6 @@ def thumbnail(src: Path, duration: float, out: Path) -> None:
     )  # fmt: skip
 
 
-def poster(src: Path, out: Path) -> None:
-    """A still for the film's card, taken a fifth of the way in."""
-    duration = float(probe(src).get("format", {}).get("duration") or 0)
-    run(
-        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{duration * 0.2:.2f}",
-         "-i", str(src), "-frames:v", "1", "-vf", "scale=-2:720", "-q:v", "4", str(out)]
-    )  # fmt: skip
-
-
 def result_done(title: Path) -> list[int]:
     return finished_episodes(title)[0]
 
@@ -582,6 +573,8 @@ def ingest(
             result.skipped += 1
             log("  already converted, skipped")
     write_title(title, name, extra)
-    if manifest.film and 1 in result_done(title) and not (title / POSTER).exists():
-        poster(episodes[1], title / POSTER)
+    if manifest.film and 1 in result_done(title) and not (title / FILM_STILL).exists():
+        from app.library.film_details import still  # it builds on this module
+
+        still(episodes[1], title / FILM_STILL)
     return result

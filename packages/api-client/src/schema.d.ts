@@ -55,6 +55,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/anime/films": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Library Films
+         * @description Every film in the local library, by title.
+         */
+        get: operations["library_films_anime_films_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/anime/genres": {
         parameters: {
             query?: never;
@@ -2602,6 +2622,7 @@ export interface components {
          */
         AnimeCard: {
             alternative_titles?: components["schemas"]["AlternativeTitles"] | null;
+            film?: components["schemas"]["FilmOut"] | null;
             /** Genres */
             genres?: components["schemas"]["Genre"][];
             /** Id */
@@ -2629,6 +2650,7 @@ export interface components {
             broadcast?: components["schemas"]["Broadcast"] | null;
             /** End Date */
             end_date?: string | null;
+            film?: components["schemas"]["FilmOut"] | null;
             /** Genres */
             genres?: components["schemas"]["Genre"][];
             /** Id */
@@ -2988,6 +3010,21 @@ export interface components {
         FeaturesOut: {
             /** Email Recovery */
             email_recovery: boolean;
+        };
+        /**
+         * FilmOut
+         * @description What only a film from the local library has. It has no episodes to show, so its cards and
+         *     pages use the length instead.
+         */
+        FilmOut: {
+            /** Backdrop */
+            backdrop?: string | null;
+            /** Genres */
+            genres?: string[];
+            /** Local Title */
+            local_title?: string | null;
+            /** Runtime Seconds */
+            runtime_seconds?: number | null;
         };
         /** ForgotIn */
         ForgotIn: {
@@ -4673,6 +4710,37 @@ export interface operations {
             };
         };
     };
+    library_films_anime_films_get: {
+        parameters: {
+            query?: {
+                lang?: "en" | "pt";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnimeListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     genres_anime_genres_get: {
         parameters: {
             query?: never;
@@ -4697,6 +4765,7 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
+                lang?: "en" | "pt";
             };
             header?: never;
             path?: never;

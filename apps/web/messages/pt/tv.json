@@ -18,10 +18,11 @@
     },
     "search": {
       "title": "Buscar",
-      "label": "Buscar anime",
-      "placeholder": "Buscar anime",
+      "label": "Buscar anime e filmes",
+      "placeholder": "Buscar anime e filmes",
       "prompt": "Digite um título ou escolha um gênero acima.",
       "byGenre": "Navegar por gênero",
+      "films": "Filmes",
       "resultsFor": "Resultados para “{q}”",
       "empty": "Nada encontrado para “{q}”.",
       "emptyGenre": "Nada neste gênero ainda.",
@@ -88,6 +89,7 @@
       "timeline": "Linha do tempo",
       "timeOf": "{time} de {total}",
       "errorTitle": "Este episódio não quer tocar",
+      "errorTitleFilm": "Este filme não quer tocar",
       "upNext": "A seguir",
       "startsIn": "Começa em {seconds, plural, one {# segundo} other {# segundos}}",
       "paused": "Quando você quiser.",
@@ -97,7 +99,7 @@
       "subtitleLook": "Estilo das legendas",
       "styled": "Original (estilizada)",
       "plain": "Simples (mais leve para a TV)",
-      "nothingElse": "Nada mais para escolher neste episódio."
+      "nothingElse": "Nada mais para escolher aqui."
     },
     "room": {
       "endedBody": "Seus amigos fecharam a sala, ou todo mundo saiu.",

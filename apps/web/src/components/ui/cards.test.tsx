@@ -34,4 +34,10 @@ describe("cards", () => {
     renderIntl(<WideCard href="/watch" title="Frieren" progress={1.7} />);
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
   });
+
+  it("sets the title on the cover when there is no poster, without reading it twice", () => {
+    renderIntl(<PosterCard href="/anime/1" title="Dune" caption="2021" />);
+    expect(screen.getAllByText("Dune")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Dune 2021" })).toBeInTheDocument();
+  });
 });

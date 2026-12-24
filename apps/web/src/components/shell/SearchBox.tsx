@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Link, useRouter } from "@/i18n/navigation";
@@ -17,12 +17,12 @@ const MAX_SUGGESTIONS = 6;
 type Suggestion = { id: number; href: string; title: string; image: string | null; caption: string };
 
 /** The active catalog's search, shaped the same way whichever it is. */
-async function suggest(mode: Mode, q: string, signal: AbortSignal): Promise<Suggestion[]> {
+async function suggest(mode: Mode, q: string, lang: "en" | "pt", signal: AbortSignal): Promise<Suggestion[]> {
   if (mode === "manga") {
     const { data } = await api.GET("/manga/search", { params: { query: { q } }, signal });
     return (data?.data ?? []).map((m) => ({ id: m.id, href: mangaHref(m.id), title: m.title, image: coverOf(m), caption: mangaCaption(m) }));
   }
-  const { data } = await api.GET("/anime/search", { params: { query: { q } }, signal });
+  const { data } = await api.GET("/anime/search", { params: { query: { q, lang } }, signal });
   return (data?.data ?? []).map((a) => ({ id: a.id, href: animeHref(a.id), title: a.title, image: posterOf(a), caption: captionOf(a) }));
 }
 
@@ -38,6 +38,7 @@ export function SearchBox({ mode = "anime" }: { mode?: Mode }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
 
+  const lang = useLocale() === "pt" ? "pt" : "en";
   const q = query.trim();
 
   useEffect(() => {
@@ -45,7 +46,7 @@ export function SearchBox({ mode = "anime" }: { mode?: Mode }) {
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        setResults((await suggest(mode, q, controller.signal)).slice(0, MAX_SUGGESTIONS));
+        setResults((await suggest(mode, q, lang, controller.signal)).slice(0, MAX_SUGGESTIONS));
         setActive(-1);
       } catch {
         // aborted by a newer keystroke, or the API is down: keep what is shown
@@ -55,7 +56,7 @@ export function SearchBox({ mode = "anime" }: { mode?: Mode }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [q, mode]);
+  }, [q, mode, lang]);
 
   useEffect(() => {
     const onDown = (e: MouseEvent) => !root.current?.contains(e.target as Node) && setOpen(false);

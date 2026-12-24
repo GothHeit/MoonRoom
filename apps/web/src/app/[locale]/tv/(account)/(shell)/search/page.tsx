@@ -6,6 +6,7 @@ import { TvPosterCard } from "@/components/tv/TvCards";
 import { TvGroup } from "@/components/tv/TvGroup";
 import { TvPage } from "@/components/tv/TvPage";
 import { TvPillLink } from "@/components/tv/TvPillLink";
+import { TvRow } from "@/components/tv/TvRow";
 import { TvSearchField } from "@/components/tv/TvSearchField";
 import { TvGridSkeleton } from "@/components/tv/TvSkeleton";
 import { tvHref } from "@/components/tv/paths";
@@ -34,7 +35,7 @@ async function Results({ q, genre, locale }: { q: string; genre?: number; locale
   const t = await getTranslations("tv.search");
   const api = await serverApi();
   const items = q
-    ? (await unwrap(api.GET("/anime/search", { params: { query: { q } } }), locale, "tv")).data
+    ? (await unwrap(api.GET("/anime/search", { params: { query: { q, lang: locale === "pt" ? "pt" : "en" } } }), locale, "tv")).data
     : (await unwrap(api.GET("/anime/browse", { params: { query: { genre } } }), locale, "tv")).data;
   if (items.length === 0) {
     return (
@@ -45,6 +46,24 @@ async function Results({ q, genre, locale }: { q: string; genre?: number; locale
     );
   }
   return <Grid items={items} label={q ? t("resultsFor", { q }) : t("title")} />;
+}
+
+/** No query yet: every film in the library, under the genres. */
+async function Films({ locale }: { locale: string }) {
+  const t = await getTranslations("tv.search");
+  const films = await (await serverApi())
+    .GET("/anime/films", { params: { query: { lang: locale === "pt" ? "pt" : "en" } } })
+    .then((r) => r.data?.data ?? [], () => []);
+  if (films.length === 0) return null;
+  return (
+    <div className="pt-10">
+      <TvRow title={t("films")} focusKey="tv-search-films">
+        {films.map((f) => (
+          <TvPosterCard key={f.id} focusKey={`tv-film-${f.id}`} href={tvHref(animeHref(f.id))} title={f.title} image={posterOf(f)} caption={captionOf(f)} />
+        ))}
+      </TvRow>
+    </div>
+  );
 }
 
 /** No query yet: genres to browse by, one press each. */
@@ -100,7 +119,12 @@ export default async function TvSearchPage({ params, searchParams }: PageProps<"
           <Results q={q} genre={genre} locale={locale} />
         </Suspense>
       ) : (
-        <p className="px-[var(--tv-x)] pt-10 text-[1.75rem] text-muted">{(await getTranslations("tv.search"))("prompt")}</p>
+        <>
+          <p className="px-[var(--tv-x)] pt-10 text-[1.75rem] text-muted">{(await getTranslations("tv.search"))("prompt")}</p>
+          <Suspense fallback={null}>
+            <Films locale={locale} />
+          </Suspense>
+        </>
       )}
     </TvPage>
   );

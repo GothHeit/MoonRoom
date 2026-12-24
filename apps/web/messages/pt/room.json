@@ -45,7 +45,7 @@
     "haveCodeTitle": "Tenho um código",
     "haveCodeBody": "Digite o código que um amigo compartilhou.",
     "createTitle": "Abrir uma sala",
-    "createBody": "Abra qualquer episódio e escolha Assistir juntos. Depois convide amigos ou compartilhe o código.",
+    "createBody": "Abra qualquer episódio ou filme e escolha Assistir juntos. Depois convide amigos ou compartilhe o código.",
     "createCta": "Escolher o que assistir",
     "actionErrors": {
       "room_not_found": "Esta sala acabou.",
@@ -73,7 +73,7 @@
     "you": "você",
     "loadingVideo": "carregando",
     "shareTitle": "Compartilhe a sala",
-    "shareHint": "Quem tiver o código ou o link entra no mesmo momento do episódio.",
+    "shareHint": "Quem tiver o código ou o link entra no mesmo momento.",
     "events": {
       "joined": "{name} entrou",
       "left": "{name} saiu",

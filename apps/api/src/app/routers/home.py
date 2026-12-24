@@ -12,7 +12,8 @@ from app.config import get_settings
 from app.db import utcnow
 from app.deps import CurrentSessionId, CurrentUser, Session
 from app.errors import ApiError
-from app.films import films, with_poster, with_poster_if_film
+from app.films import films, for_viewer
+from app.library import is_film_id
 from app.mal.client import MalClient, is_safe
 from app.mal.genres import GENRE_IDS
 from app.models import ContinueHidden, MalLink, WatchProgress
@@ -50,13 +51,13 @@ def _items(nodes: list[dict]) -> list[HomeItem]:
 
 
 async def _continue_row(
-    mal: MalClient, rows: list[WatchProgress], allow_nsfw: bool, viewer: hls.Viewer
+    mal: MalClient, rows: list[WatchProgress], allow_nsfw: bool, viewer: hls.Viewer, lang: str
 ) -> list[HomeItem]:
     async def one(row: WatchProgress) -> HomeItem | None:
         anime = await soft(mal.details(row.anime_id), f"details {row.anime_id}")
         if anime is None or (not allow_nsfw and not is_safe(anime)):
             return None
-        card = AnimeCard.from_node(with_poster_if_film(anime, viewer))
+        card = AnimeCard.from_node(for_viewer(anime, viewer, lang))
         if row.completed and card.num_episodes and row.episode >= card.num_episodes:
             return None  # finished the series
         return HomeItem(
@@ -173,13 +174,13 @@ async def _friends_popular_ids(session: Session, user: CurrentUser) -> list[int]
 
 
 async def _friends_popular_row(
-    mal: MalClient, ids: list[int], show_nsfw: bool, viewer: hls.Viewer
+    mal: MalClient, ids: list[int], show_nsfw: bool, viewer: hls.Viewer, lang: str
 ) -> list[HomeItem]:
     async def card(anime_id: int) -> HomeItem | None:
         node = await soft(mal.details(anime_id), f"details {anime_id}")
         if node is None or (not show_nsfw and not is_safe(node)):
             return None
-        return HomeItem(anime=AnimeCard.from_node(with_poster_if_film(node, viewer)))
+        return HomeItem(anime=AnimeCard.from_node(for_viewer(node, viewer, lang)))
 
     items = [i for i in await asyncio.gather(*(card(a) for a in ids)) if i is not None]
     return items[:ROW_SIZE] if len(items) >= MIN_ROW else []
@@ -269,6 +270,8 @@ async def _similar_row(
 ) -> HomeRow | None:
     """What viewers of the title watched last also recommend, from its (cached) details."""
     for row in watched:
+        if is_film_id(row.anime_id):
+            continue  # nobody recommends anything about a library film
         about = await mal.details(row.anime_id)
         if not allow_nsfw and not is_safe(about):
             continue
@@ -318,11 +321,11 @@ async def home(
 
     pinned_task = start(pinned_nodes())
     seasonal_task = start(soft(mal.seasonal(1, user.show_nsfw), "seasonal"))
-    continuing_task = start(_continue_row(mal, progress, user.show_nsfw, viewer))
+    continuing_task = start(_continue_row(mal, progress, user.show_nsfw, viewer, lang))
     mal_rows_task = start(
         soft(_mal_rows(request, user, session, {p.anime_id for p in progress}, hidden), "MAL lists")
     )
-    friends_task = start(_friends_popular_row(mal, friend_ids, user.show_nsfw, viewer))
+    friends_task = start(_friends_popular_row(mal, friend_ids, user.show_nsfw, viewer, lang))
     top_task = start(soft(mal.top(user.show_nsfw), "top"))
     genre_task = start(soft(_genre_pools(mal, user.show_nsfw), "genre rows"))
     similar_task = start(soft(_similar_row(mal, progress, user.show_nsfw), "similar row"))
@@ -372,11 +375,11 @@ async def home(
         raise ApiError(502, "mal_unavailable", "MyAnimeList is unavailable")
 
     top_nodes = [i["node"] for i in (top or {}).get("data", [])]
-    film_items = _items([with_poster(n, viewer) for n in await films()])
+    film_items = _items([for_viewer(n, viewer, lang) for n in await films()])
     rows = [
         HomeRow(id="continue_watching", items=continuing),
-        HomeRow(id="my_list", items=my_list),
         HomeRow(id="films", items=film_items),
+        HomeRow(id="my_list", items=my_list),
         *([similar] if similar else []),
         HomeRow(id="seasonal", items=_items(seasonal_nodes)),
         HomeRow(id="friends_popular", items=friends_popular),

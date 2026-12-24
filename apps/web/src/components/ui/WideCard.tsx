@@ -1,11 +1,13 @@
 import { Link } from "@/i18n/navigation";
 
-import { placeholderFor } from "./PosterCard";
+import { placeholderFor, WideCover } from "./PosterCard";
 
 type Props = {
   href: string;
   title: string;
   image?: string | null;
+  /** Shown whole when there is no `image` to fill the card. */
+  poster?: string | null;
   caption?: string;
   /** 0 to 1. Shows the progress bar when set. */
   progress?: number;
@@ -13,17 +15,14 @@ type Props = {
 };
 
 /** Wide 16:9 card with a progress bar, used for Continue watching. */
-export function WideCard({ href, title, image, caption, progress, seed = title }: Props) {
+export function WideCard({ href, title, image, poster, caption, progress, seed = title }: Props) {
   const pct = progress === undefined ? undefined : Math.round(Math.min(Math.max(progress, 0), 1) * 100);
   return (
     <Link href={href} className="group block w-full">
       <div
         className={`relative aspect-video overflow-hidden rounded-ui transition-transform duration-200 ease-out group-hover:scale-[1.03] group-focus-visible:scale-[1.03] group-active:scale-[0.98] ${placeholderFor(seed)}`}
       >
-        {image && (
-          // eslint-disable-next-line @next/next/no-img-element -- thumbnails come from remote catalogs
-          <img src={image} alt="" width={320} height={180} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-        )}
+        <WideCover title={title} image={image} poster={poster} />
         {pct !== undefined && (
           <div
             role="progressbar"

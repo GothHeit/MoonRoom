@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 
-import { animeHref, captionOf, posterOf, progressFraction, watchHref, type HomeOut } from "@/lib/catalog";
+import { animeHref, captionOf, filmTimeLeft, isLibraryTitle, posterOf, progressFraction, watchHref, wideArtOf, type HomeOut } from "@/lib/catalog";
 import type { FriendRoomOut } from "@/lib/friends";
 import { genreName } from "@/lib/genres";
 
@@ -45,9 +45,9 @@ export async function TvHomeRows({ rows, rooms = [] }: Props) {
                 focusKey={`row-friends-rooms-${room.code}`}
                 href={tvHref(`/room/${room.code}`)}
                 title={room.anime.title}
-                image={posterOf(room.anime)}
+                {...wideArtOf(room.anime)}
                 seed={room.anime.id}
-                episode={t("episodeShort", { n: room.episode })}
+                episode={isLibraryTitle(room.anime.id) ? undefined : t("episodeShort", { n: room.episode })}
                 watching={t("friendsRoom.watching", { count: room.watching })}
                 who={who}
                 label={t("friendsRoom.join", { title: room.anime.title, names: who })}
@@ -63,14 +63,16 @@ export async function TvHomeRows({ rows, rooms = [] }: Props) {
             {row.items.slice(0, MAX_ITEMS).map(({ anime, progress, resume_episode }, i) => {
               const focusKey = `row-${key}-${anime.id}`;
               if (row.id === "continue_watching") {
+                const left = filmTimeLeft(anime.film, progress);
+                const whereAt = anime.film ? left && t("timeLeft", { time: left }) : resume_episode && t("episodeShort", { n: resume_episode });
                 return (
                   <TvWideCard
                     key={anime.id}
                     focusKey={focusKey}
                     href={tvHref(resume_episode ? watchHref(anime.id, resume_episode) : animeHref(anime.id))}
                     title={anime.title}
-                    image={posterOf(anime)}
-                    caption={resume_episode ? t("episodeShort", { n: resume_episode }) : undefined}
+                    {...wideArtOf(anime)}
+                    caption={whereAt || undefined}
                     progress={progress ? progressFraction(progress) : undefined}
                   />
                 );

@@ -6,6 +6,7 @@ import { artImage } from "@/components/ui/artImage";
 import { ButtonLink } from "@/components/ui/Button";
 import { placeholderFor } from "@/components/ui/PosterCard";
 import { Link } from "@/i18n/navigation";
+import { artUrl } from "@/lib/catalog";
 import { detailsHref, shareHref, type ShareOut } from "@/lib/messages";
 
 import { icons } from "./icons";
@@ -55,7 +56,7 @@ export function ShareCard({ share, note, mine = false }: Props) {
       {wide ? (
         <Link href={detailsHref(share)} tabIndex={-1} aria-hidden="true" className={`relative block aspect-video ${seed}`}>
           {/* eslint-disable-next-line @next/next/no-img-element -- remote catalog art */}
-          <img {...artImage(share.image!, "360px")} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+          <img {...artImage(artUrl(share.image!), "360px")} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
         </Link>
       ) : null}
       <div className="p-3">
@@ -64,7 +65,7 @@ export function ShareCard({ share, note, mine = false }: Props) {
             <Link href={detailsHref(share)} tabIndex={-1} aria-hidden="true" className={`relative block aspect-[2/3] w-16 shrink-0 overflow-hidden rounded-ui ${seed}`}>
               {share.poster && (
                 // eslint-disable-next-line @next/next/no-img-element -- remote catalog art
-                <img src={share.poster} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+                <img src={artUrl(share.poster)} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
               )}
             </Link>
           )}

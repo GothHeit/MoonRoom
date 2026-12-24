@@ -105,6 +105,8 @@ export default async function TitlePage({ params }: PageProps<"/[locale]/anime/[
   const t = await getTranslations("titlePage");
 
   const [anime, list] = await Promise.all([unwrap(details(id, locale), locale), listState(id)]);
+  // One part, so nothing on the page counts or lists episodes.
+  const film = anime.film;
   const poster = artUrl(anime.main_picture?.medium ?? anime.main_picture?.large);
 
   // The sources come from scrapers that can be slow or down: the page renders without them and
@@ -115,23 +117,27 @@ export default async function TitlePage({ params }: PageProps<"/[locale]/anime/[
         anime={anime}
         list={list}
         art={
-          <Suspense fallback={null}>
-            <WideArt id={id} locale={locale} />
-          </Suspense>
+          film ? null : (
+            <Suspense fallback={null}>
+              <WideArt id={id} locale={locale} />
+            </Suspense>
+          )
         }
         badge={
-          <Suspense fallback={<WatchBadgeSkeleton />}>
-            <WatchBadge id={id} />
-          </Suspense>
+          film ? null : (
+            <Suspense fallback={<WatchBadgeSkeleton />}>
+              <WatchBadge id={id} />
+            </Suspense>
+          )
         }
         play={
           <Suspense fallback={<WatchPlaySkeleton />}>
-            <WatchPlay id={id} />
+            <WatchPlay id={id} film={film} />
           </Suspense>
         }
         hint={
           <Suspense fallback={null}>
-            <WatchHint id={id} />
+            <WatchHint id={id} film={!!film} />
           </Suspense>
         }
         comments={
@@ -145,17 +151,23 @@ export default async function TitlePage({ params }: PageProps<"/[locale]/anime/[
             id={id}
             title={anime.title}
             poster={poster}
-            part={watchPlan(id).then(
-              (plan) => plan?.next.episode || null,
-              () => null,
-            )}
+            part={
+              film
+                ? null
+                : watchPlan(id).then(
+                    (plan) => plan?.next.episode || null,
+                    () => null,
+                  )
+            }
           />
         }
       />
       <div className="flex flex-col gap-10 py-6">
-        <Suspense fallback={<EpisodesSkeleton />}>
-          <Episodes id={id} locale={locale} />
-        </Suspense>
+        {!film && (
+          <Suspense fallback={<EpisodesSkeleton />}>
+            <Episodes id={id} locale={locale} />
+          </Suspense>
+        )}
         {!!anime.related_anime?.length && (
           <Row title={t("related")}>
             {anime.related_anime?.map((r) => (

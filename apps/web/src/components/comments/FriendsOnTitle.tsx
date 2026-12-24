@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { Avatar } from "@/components/ui/Avatar";
 import { Link } from "@/i18n/navigation";
+import { isLibraryTitle } from "@/lib/catalog";
 import type { FriendReading, FriendWatching } from "@/lib/comments";
 import { profileHref, type UserSummary } from "@/lib/friends";
 
@@ -26,7 +27,9 @@ export async function FriendsOnTitle({ kind, id, last }: { kind: "anime" | "mang
       line:
         f.completed && last && f.episode >= last
           ? t.rich("finished", { name: f.user.username, b })
-          : t.rich("onEpisode", { name: f.user.username, episode: f.episode, b }),
+          : isLibraryTitle(id)
+            ? t.rich("onFilm", { name: f.user.username, b })
+            : t.rich("onEpisode", { name: f.user.username, episode: f.episode, b }),
     }));
   } else {
     const friends: FriendReading[] = await friendsOnManga(id);

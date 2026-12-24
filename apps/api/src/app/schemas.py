@@ -31,6 +31,19 @@ class StartSeason(BaseModel):
     season: str
 
 
+class FilmOut(BaseModel):
+    """What only a film from the local library has. It has no episodes to show, so its cards and
+    pages use the length instead."""
+
+    runtime_seconds: int | None = None
+    # A wide picture: one chosen for the film, else a frame of it.
+    backdrop: str | None = None
+    # In the asked language when known.
+    genres: list[str] = Field(default_factory=list)
+    # The film's name in the asked language, when it differs from the title.
+    local_title: str | None = None
+
+
 class AnimeCard(BaseModel):
     """What a poster needs."""
 
@@ -44,6 +57,8 @@ class AnimeCard(BaseModel):
     start_season: StartSeason | None = None
     rating: str | None = None
     genres: list[Genre] = Field(default_factory=list)
+    # Set on films only.
+    film: FilmOut | None = None
 
     @classmethod
     def from_node(cls, node: dict[str, Any]) -> "AnimeCard":

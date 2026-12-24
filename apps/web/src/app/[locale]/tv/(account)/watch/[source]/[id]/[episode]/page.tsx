@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { artUrl } from "@/lib/catalog";
+import { artUrl, isLibraryTitle, posterOf } from "@/lib/catalog";
 import { cache } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
@@ -29,7 +29,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id, episode, locale } = await params;
   const { animeId, ep } = parseIds(id, episode);
   const [{ data }, t] = await Promise.all([details(animeId), getTranslations({ locale, namespace: "player" })]);
-  return { title: data ? `${data.title} · ${t("episode", { episode: ep })} · ${APP_NAME}` : APP_NAME };
+  const part = isLibraryTitle(animeId) ? null : t("episode", { episode: ep });
+  return { title: [data?.title, data && part, APP_NAME].filter(Boolean).join(" · ") };
 }
 
 /** The TV mode's player: the site's watch page, driven by the remote. */
@@ -73,7 +74,7 @@ export default async function TvWatchPage({ params, searchParams }: Params) {
       title={anime.title}
       episodes={episodes}
       thumbnails={episodesResult?.data?.thumbnails ?? {}}
-      poster={artUrl(anime.main_picture?.large ?? anime.main_picture?.medium ?? null)}
+      poster={artUrl(anime.film?.backdrop) ?? posterOf(anime)}
       lang={lang}
       startAt={startAt}
       audio={audio}

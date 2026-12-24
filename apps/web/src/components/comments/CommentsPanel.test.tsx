@@ -34,11 +34,11 @@ afterEach(() => {
   for (const fn of Object.values(client)) fn.mockReset();
 });
 
-function renderPanel() {
+function renderPanel(animeId = 1, episode = 5) {
   return render(
     <NextIntlClientProvider locale="en" messages={{ ...common, ...comments }}>
       <ToastProvider>
-        <CommentsPanel scope={{ kind: "episode", animeId: 1, episode: 5 }} title="Frieren" onClose={() => undefined} />
+        <CommentsPanel scope={{ kind: "episode", animeId, episode }} title="Frieren" onClose={() => undefined} />
       </ToastProvider>
     </NextIntlClientProvider>,
   );
@@ -92,5 +92,13 @@ describe("commentHref", () => {
     expect(commentHref({ anime_id: 1, episode: 5, comment_id: "x" })).toBe("/anime/1?comment=x&ep=5");
     expect(commentHref({ manga_id: 2, chapter: "12.5", comment_id: "x" })).toBe("/manga/2?comment=x&ch=12.5");
     expect(commentHref({ anime_id: 1, comment_id: "x" })).toBe("/anime/1?comment=x");
+  });
+
+  it("speaks of a film, never of an episode", async () => {
+    client.GET.mockResolvedValue({ data: { items: [], total: 1, next: null, locked: true, people: [person("a", "junior")] } });
+    renderPanel(2_000_000_001, 1);
+    expect(await screen.findByRole("heading", { name: "Finish the film first" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Comments on the film" })).toBeInTheDocument();
+    expect(screen.queryByText(/Ep 1/)).not.toBeInTheDocument();
   });
 });

@@ -12,6 +12,7 @@ import { setAutoNext } from "./autoNext";
 type Props = {
   /** The next episode, or undefined at the end of the season. */
   next: number | undefined;
+  film?: boolean;
   /** Seconds left before the next episode starts, or null when no countdown runs. */
   countdown: number | null;
   autoNext: boolean;
@@ -42,7 +43,7 @@ function CommentsLine({ summary, part, onOpen }: NonNullable<Props["comments"]>)
 }
 
 /** Shown when an episode ends: the next episode with its countdown, or a way back. */
-export function EndCard({ next, countdown, autoNext, backHref, onPlayNext, onCancelCountdown, strip, comments }: Props) {
+export function EndCard({ next, film, countdown, autoNext, backHref, onPlayNext, onCancelCountdown, strip, comments }: Props) {
   const t = useTranslations("player");
   const row = strip
     ? "max-sm:portrait:bottom-22 max-sm:portrait:flex max-sm:portrait:items-center max-sm:portrait:justify-between max-sm:portrait:gap-3 max-sm:portrait:py-1 max-sm:portrait:pl-4 max-sm:portrait:pr-1.5 max-[359px]:portrait:gap-2 max-[359px]:portrait:pl-3"
@@ -92,7 +93,7 @@ export function EndCard({ next, countdown, autoNext, backHref, onPlayNext, onCan
         </>
       ) : (
         <>
-          <p className={`font-medium ${text}`}>{t("finished")}</p>
+          <p className={`font-medium ${text}`}>{t(film ? "finishedFilm" : "finished")}</p>
           <Link href={backHref} className={`mt-4 press inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-5 py-2 text-sm font-bold text-on-accent ${actions}`}>
             {t("back")}
           </Link>

@@ -4,6 +4,7 @@ export type AnimeCard = components["schemas"]["AnimeCard"];
 export type HomeOut = components["schemas"]["HomeOut"];
 export type HomeItem = components["schemas"]["HomeItem"];
 export type ProgressOut = components["schemas"]["ProgressOut"];
+export type FilmOut = components["schemas"]["FilmOut"];
 
 export const LIST_STATUSES = ["watching", "plan_to_watch", "completed", "on_hold", "dropped"] as const;
 export type ListStatus = (typeof LIST_STATUSES)[number];
@@ -27,10 +28,39 @@ export const artUrl = <T extends string | null | undefined>(url: T): T | string 
   typeof url === "string" && url.startsWith("/watch/") ? `/api/proxy${url}` : url;
 export const posterOf = (card: AnimeCard) => artUrl(card.main_picture?.large ?? card.main_picture?.medium ?? null);
 
-/** "2024 · ★ 8.4" with whatever the card knows. */
+/** What a 16:9 card shows: a picture that fills it, or a film's poster to stand whole on it when the
+ *  film has no wide picture. Anime posters are cropped to fill. */
+export function wideArtOf(card: AnimeCard): { image: string | null; poster?: string | null } {
+  const poster = posterOf(card);
+  if (!card.film) return { image: poster };
+  return { image: artUrl(card.film.backdrop) ?? null, poster };
+}
+
+/** "2h 35min", the same in both languages. Never less than a minute. */
+export function runtimeOf(seconds: number) {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  const hours = Math.floor(minutes / 60);
+  return [hours > 0 && `${hours}h`, (minutes % 60 > 0 || hours === 0) && `${minutes % 60}min`].filter(Boolean).join(" ");
+}
+
+/** The facts under a film's title: year, length, genres. Seasons, episode counts and airing say
+ *  nothing about one. */
+export function filmFacts(card: Pick<AnimeCard, "start_season" | "film">): string[] {
+  const { start_season: season, film } = card;
+  return [season && String(season.year), film?.runtime_seconds && runtimeOf(film.runtime_seconds), ...(film?.genres ?? [])].filter(Boolean) as string[];
+}
+
+/** What is left of a film the viewer has started: "1h 35min". Null when its length isn't known. */
+export function filmTimeLeft(film: FilmOut | null | undefined, progress: Pick<ProgressOut, "position_seconds" | "duration_seconds"> | null | undefined) {
+  const length = progress?.duration_seconds ?? film?.runtime_seconds;
+  return progress && length ? runtimeOf(length - progress.position_seconds) : null;
+}
+
+/** "2024 · ★ 8.4", or "2021 · 2h 35min" for a film, with whatever the card knows. */
 export function captionOf(card: AnimeCard) {
   const parts: string[] = [];
   if (card.start_season) parts.push(String(card.start_season.year));
+  if (card.film?.runtime_seconds) parts.push(runtimeOf(card.film.runtime_seconds));
   if (card.mean) parts.push(`★ ${card.mean.toFixed(1)}`);
   return parts.join(" · ");
 }

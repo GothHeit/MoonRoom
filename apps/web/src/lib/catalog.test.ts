@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { captionOf, progressFraction, type AnimeCard, type ProgressOut } from "./catalog";
+import { captionOf, filmFacts, filmTimeLeft, progressFraction, runtimeOf, wideArtOf, type AnimeCard, type ProgressOut } from "./catalog";
 
 const progress = (over: Partial<ProgressOut>): ProgressOut => ({
   anime_id: 1,
@@ -30,5 +30,38 @@ describe("captionOf", () => {
     const card = { id: 1, title: "x", genres: [], mean: 8.44, start_season: { year: 2024, season: "fall" } } as AnimeCard;
     expect(captionOf(card)).toBe("2024 · ★ 8.4");
     expect(captionOf({ id: 2, title: "y", genres: [] } as AnimeCard)).toBe("");
+  });
+});
+
+describe("films", () => {
+  const film = {
+    id: 2_000_000_001,
+    title: "Dune",
+    genres: [],
+    start_season: { year: 2021, season: "winter" },
+    main_picture: { medium: "/watch/hls?poster", large: "/watch/hls?poster" },
+    film: { runtime_seconds: 9300, backdrop: "/watch/hls?wide", genres: ["Adventure"], local_title: null },
+  } as AnimeCard;
+
+  it("shows the length in hours and minutes", () => {
+    expect(runtimeOf(9300)).toBe("2h 35min");
+    expect(runtimeOf(7200)).toBe("2h");
+    expect(runtimeOf(2700)).toBe("45min");
+    expect(runtimeOf(5)).toBe("1min");
+  });
+  it("describes a film by its year and length", () => {
+    expect(captionOf(film)).toBe("2021 · 2h 35min");
+    expect(filmFacts(film)).toEqual(["2021", "2h 35min", "Adventure"]);
+  });
+  it("counts what is left from the video, or from the film when the video's length is unknown", () => {
+    expect(filmTimeLeft(film.film, { position_seconds: 3600, duration_seconds: 9300 })).toBe("1h 35min");
+    expect(filmTimeLeft(film.film, { position_seconds: 3600, duration_seconds: null })).toBe("1h 35min");
+    expect(filmTimeLeft(film.film, null)).toBeNull();
+  });
+  it("fills wide cards with the wide picture and never crops a film's poster", () => {
+    const poster = "/api/proxy/watch/hls?poster";
+    expect(wideArtOf(film).image).toBe("/api/proxy/watch/hls?wide");
+    expect(wideArtOf({ ...film, film: { ...film.film, backdrop: null } })).toEqual({ image: null, poster });
+    expect(wideArtOf({ ...film, film: null })).toEqual({ image: poster });
   });
 });

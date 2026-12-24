@@ -4,7 +4,7 @@ import { PosterCard } from "@/components/ui/PosterCard";
 import { Row } from "@/components/ui/Row";
 import { ContinueCard } from "./ContinueCard";
 import { genreName } from "@/lib/genres";
-import { animeHref, captionOf, watchHref, posterOf, progressFraction, type HomeOut } from "@/lib/catalog";
+import { animeHref, captionOf, filmTimeLeft, posterOf, progressFraction, watchHref, wideArtOf, type HomeItem, type HomeOut } from "@/lib/catalog";
 
 const WIDE = "w-64 sm:w-80";
 // The ranked row: a big serif numeral stands beside each poster.
@@ -19,6 +19,14 @@ export async function HomeRows({ rows }: { rows: HomeOut["rows"] }) {
     if (row.about) return t("rows.similar", { title: row.about.title });
     return t(`rows.${row.id}`);
   };
+  const whereAt = ({ anime, progress, resume_episode, from_mal }: HomeItem) => {
+    if (!resume_episode) return undefined;
+    if (anime.film) {
+      const time = filmTimeLeft(anime.film, progress);
+      return time ? t("timeLeft", { time }) : undefined;
+    }
+    return [t("episodeShort", { n: resume_episode }), from_mal ? t("fromMal") : null].filter(Boolean).join(" · ");
+  };
   return (
     <div className="space-y-10 py-8">
       {rows.map((row) => (
@@ -27,19 +35,16 @@ export async function HomeRows({ rows }: { rows: HomeOut["rows"] }) {
           title={titleOf(row)}
           itemClassName={row.id === "continue_watching" ? WIDE : row.id === "top" ? RANKED : undefined}
         >
-          {row.items.map(({ anime, progress, resume_episode, from_mal }, i) =>
-            row.id === "continue_watching" ? (
+          {row.items.map((item, i) => {
+            const { anime, progress, resume_episode } = item;
+            return row.id === "continue_watching" ? (
               <ContinueCard
                 key={anime.id}
                 animeId={anime.id}
                 href={resume_episode ? watchHref(anime.id, resume_episode) : animeHref(anime.id)}
                 title={anime.title}
-                image={posterOf(anime)}
-                caption={
-                  resume_episode
-                    ? [t("episodeShort", { n: resume_episode }), from_mal ? t("fromMal") : null].filter(Boolean).join(" · ")
-                    : undefined
-                }
+                {...wideArtOf(anime)}
+                caption={whereAt(item)}
                 progress={progress ? progressFraction(progress) : undefined}
               />
             ) : row.id === "top" ? (
@@ -61,8 +66,8 @@ export async function HomeRows({ rows }: { rows: HomeOut["rows"] }) {
                 image={posterOf(anime)}
                 caption={captionOf(anime)}
               />
-            ),
-          )}
+            );
+          })}
         </Row>
       ))}
     </div>

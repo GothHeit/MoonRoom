@@ -31,6 +31,7 @@
     "pending": "{count, plural, one {# friend request} other {# friend requests}}",
     "activity": "Friends activity",
     "activityLine": "{name} · episode {n}",
+    "activityFilm": "{name} watched it",
     "yourName": "Friends find you by your username: <b>{name}</b>"
   },
   "profile": {

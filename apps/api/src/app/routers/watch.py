@@ -17,6 +17,7 @@ from app import extsubs, hls
 from app.choose import Picked, audio_to_start, resolve_auto, union_episodes
 from app.deps import CurrentSessionId, CurrentUser, Session, session_check, throttle
 from app.errors import ApiError
+from app.films import film_details
 from app.ids import AnimeId, PlayableEpisode
 from app.models import PlayerPreferences, SourceChoice
 from app.probes import Gone, HostError, Master, StreamProbes
@@ -727,6 +728,22 @@ def _serve_local(url: str, viewer: hls.Viewer) -> Response:
         path,
         media_type=hls.local_media_type(path),
         headers={"cache-control": LOCAL_CACHE, "x-content-type-options": "nosniff"},
+        stat_result=info,
+    )
+
+
+@router.get("/films/{film_id}/backdrop", include_in_schema=False)
+async def film_backdrop(film_id: int, user: CurrentUser) -> Response:
+    """A film's wide picture at an address that never expires, for cards kept in messages."""
+    picture = (await film_details(film_id))["film_files"]["backdrop"]
+    found = await asyncio.to_thread(hls.local_file, picture) if picture else None
+    if found is None:
+        raise ApiError(404, "not_available", "This film has no picture")
+    path, info = found
+    return FileResponse(
+        path,
+        media_type="image/jpeg",
+        headers={"cache-control": LOCAL_CACHE},
         stat_result=info,
     )
 

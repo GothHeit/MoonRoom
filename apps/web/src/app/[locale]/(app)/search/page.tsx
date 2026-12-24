@@ -14,7 +14,7 @@ import { serverApi, unwrap } from "@/lib/server-api";
 
 async function Results({ q, locale }: { q: string; locale: string }) {
   const t = await getTranslations("search");
-  const { data } = await unwrap((await serverApi()).GET("/anime/search", { params: { query: { q } } }), locale);
+  const { data } = await unwrap((await serverApi()).GET("/anime/search", { params: { query: { q, lang: locale === "pt" ? "pt" : "en" } } }), locale);
   if (data.length === 0) return (
       <div className="flex flex-col items-center gap-4 py-16 text-center">
         <p className="font-display text-3xl">{t("empty", { q })}</p>
@@ -37,11 +37,15 @@ async function Results({ q, locale }: { q: string; locale: string }) {
 const GENRE_CHIPS = 12;
 
 /** Nothing typed yet: somewhere to go instead of a bare line. */
-async function Start() {
+async function Start({ locale }: { locale: string }) {
   const t = await getTranslations("search");
   const tGenres = await getTranslations("genres");
   // The chips are a shortcut; without them the page still has its prompt and the Browse button.
-  const all = await (await serverApi()).GET("/anime/genres").then((r) => r.data ?? [], () => []);
+  const api = await serverApi();
+  const [all, films] = await Promise.all([
+    api.GET("/anime/genres").then((r) => r.data ?? [], () => []),
+    api.GET("/anime/films", { params: { query: { lang: locale === "pt" ? "pt" : "en" } } }).then((r) => r.data?.data ?? [], () => []),
+  ]);
   const genres = all.filter((g) => g.kind === "genre").slice(0, GENRE_CHIPS);
   return (
     <div className="flex flex-col items-start gap-6">
@@ -68,6 +72,18 @@ async function Start() {
       <ButtonLink href="/browse" variant="secondary">
         {t("browse")}
       </ButtonLink>
+      {films.length > 0 && (
+        <section aria-labelledby="search-films" className="mt-4 w-full">
+          <h2 id="search-films" className="mb-4 text-3xl">
+            {t("films")}
+          </h2>
+          <PosterGrid>
+            {films.map((f) => (
+              <PosterCard key={f.id} href={animeHref(f.id)} title={f.title} image={posterOf(f)} caption={captionOf(f)} />
+            ))}
+          </PosterGrid>
+        </section>
+      )}
     </div>
   );
 }
@@ -96,7 +112,7 @@ export default async function SearchPage({ params, searchParams }: PageProps<"/[
           <Results q={q} locale={locale} />
         </Suspense>
       ) : (
-        <Start />
+        <Start locale={locale} />
       )}
     </section>
   );

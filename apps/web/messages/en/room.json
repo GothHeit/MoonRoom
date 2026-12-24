@@ -45,7 +45,7 @@
     "haveCodeTitle": "I have a code",
     "haveCodeBody": "Enter the code a friend shared.",
     "createTitle": "Start a room",
-    "createBody": "Open any episode and choose Watch together. Then invite friends or share the code.",
+    "createBody": "Open any episode or film and choose Watch together. Then invite friends or share the code.",
     "createCta": "Pick something to watch",
     "actionErrors": {
       "room_not_found": "This room has ended.",
@@ -73,7 +73,7 @@
     "you": "you",
     "loadingVideo": "loading",
     "shareTitle": "Share the room",
-    "shareHint": "Friends with the code or link join in the same moment of the episode.",
+    "shareHint": "Friends with the code or link join at the same moment.",
     "events": {
       "joined": "{name} joined",
       "left": "{name} left",

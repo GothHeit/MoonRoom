@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { artUrl } from "@/lib/catalog";
 import { useEffect, useId, useState } from "react";
 
@@ -35,6 +35,7 @@ export function SharePicker({ onClose, onPick }: { onClose: () => void; onPick: 
   const [suggested, setSuggested] = useState<{ anime?: Hit[]; manga?: Hit[] }>({});
   const [busy, setBusy] = useState<number | null>(null);
   const [typing] = useState(() => typeof window.matchMedia === "function" && !window.matchMedia("(pointer: coarse)").matches);
+  const lang = useLocale() === "pt" ? "pt" : "en";
   const q = query.trim();
 
   useEffect(() => {
@@ -43,7 +44,7 @@ export function SharePicker({ onClose, onPick }: { onClose: () => void; onPick: 
     const timer = setTimeout(async () => {
       const found =
         kind === "anime"
-          ? await api.GET("/anime/search", { params: { query: { q } } }).then((r) => r.data?.data, () => undefined)
+          ? await api.GET("/anime/search", { params: { query: { q, lang } } }).then((r) => r.data?.data, () => undefined)
           : await api.GET("/manga/search", { params: { query: { q } } }).then((r) => r.data?.data, () => undefined);
       if (!live) return;
       setHits((found ?? []).slice(0, 20).map((n) => ({ id: n.id, title: n.title, poster: artUrl(n.main_picture?.medium) })));
@@ -52,7 +53,7 @@ export function SharePicker({ onClose, onPick }: { onClose: () => void; onPick: 
       live = false;
       clearTimeout(timer);
     };
-  }, [q, kind]);
+  }, [q, kind, lang]);
 
   // Before anything is typed: what the viewer is in the middle of and what is on their list,
   // since that is what people share most. Other home rows fill in for a new account.

@@ -34,6 +34,7 @@ function Card({ focusKey, start, label, children }: { focusKey: string; start: s
 
 type ErrorProps = {
   error: string;
+  film?: boolean;
   onRetry: () => void;
   onExit: () => void;
   /** Other sources and sub/dub versions to try. */
@@ -45,14 +46,14 @@ type ErrorProps = {
 const MAX_OTHERS = 4;
 
 /** Why the episode can't play, with a retry, other sources and a way back. */
-export function TvPlayerError({ error, onRetry, onExit, others, names, onSwitch }: ErrorProps) {
+export function TvPlayerError({ error, film, onRetry, onExit, others, names, onSwitch }: ErrorProps) {
   const t = useTranslations("player");
   const tv = useTranslations("tv.player");
   const canRetry = error !== "source_not_found" && error !== "not_available";
   return (
     <Card focusKey="tvp-error" start={canRetry ? "tvp-error-retry" : others.length ? "tvp-error-other-0" : "tvp-error-back"}>
-      <h2 className="text-[3.5rem] leading-tight">{tv("errorTitle")}</h2>
-      <p className="mt-5 text-[1.75rem] leading-snug text-soft">{t(errorKey(error))}</p>
+      <h2 className="text-[3.5rem] leading-tight">{tv(film ? "errorTitleFilm" : "errorTitle")}</h2>
+      <p className="mt-5 text-[1.75rem] leading-snug text-soft">{t(errorKey(error, film))}</p>
       <div className="mt-10 flex flex-wrap justify-center gap-6">
         {canRetry && (
           <TvButton variant="primary" focusKey="tvp-error-retry" onPress={onRetry}>
@@ -98,6 +99,7 @@ export function TvJoinCard({ onJoin }: { onJoin: () => void }) {
 type EndProps = {
   /** The show's title. */
   title: string;
+  film?: boolean;
   next: number | undefined;
   /** The next episode's own title, when the catalog has one. */
   nextTitle: string | null;
@@ -139,7 +141,7 @@ function EndScreen({ start, backdrop, poster, children }: { start: string; backd
 
 /** When an episode ends: the next one with its still and countdown, or the end of what's there. */
 export function TvEndCard(props: EndProps) {
-  const { title, next, nextTitle, still, stillFromSource, backdrop, poster, countdown, total, autoNext, onPlayNext, onCancelCountdown, onExit } = props;
+  const { title, film, next, nextTitle, still, stillFromSource, backdrop, poster, countdown, total, autoNext, onPlayNext, onCancelCountdown, onExit } = props;
   const t = useTranslations("player");
   const tv = useTranslations("tv.player");
   if (next === undefined) {
@@ -147,7 +149,7 @@ export function TvEndCard(props: EndProps) {
       <EndScreen start="tvp-end-back" backdrop={backdrop} poster={poster}>
         <div className="min-w-0 flex-1">
           <p className="line-clamp-1 text-[1.75rem] font-bold text-soft">{title}</p>
-          <h2 className="mt-4 max-w-[56rem] text-[4.5rem] leading-[1.05]">{t("finished")}</h2>
+          <h2 className="mt-4 max-w-[56rem] text-[4.5rem] leading-[1.05]">{t(film ? "finishedFilm" : "finished")}</h2>
           <div className="mt-12 flex">
             <TvButton variant="primary" focusKey="tvp-end-back" onPress={onExit}>
               {t("back")}

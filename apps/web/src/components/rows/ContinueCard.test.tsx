@@ -35,7 +35,7 @@ describe("ContinueCard", () => {
     client.DELETE.mockResolvedValue({ response: { ok: false } });
     renderAccount(<ContinueCard {...card} />);
     fireEvent.click(screen.getByRole("button", { name: /Remove One Piece/ }));
-    await waitFor(() => expect(screen.getByText("One Piece")).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("link", { name: /One Piece/ })).toBeTruthy());
     expect(refresh).not.toHaveBeenCalled();
   });
 });

@@ -1,9 +1,11 @@
 """python -m app.library ingest <folder> --out <library> [--mal-id N] [--dry-run]
 python -m app.library scan <tree> --out <library> [--dry-run]
+python -m app.library film <title or id> --out <library> [--poster F] [--backdrop F] [--details F]
 python -m app.library lighter <film> --out <library> [--mbps N] [--speed N] [--dry-run]
 
 Converts a folder of episodes (ingest), or every folder with a moonroom.toml under a tree
-(scan), for the `local` video source, and gives a film there a lighter copy (lighter).
+(scan), for the `local` video source, sets the pictures and texts of a converted film (film),
+and gives a film there a lighter copy (lighter).
 See deploy/README.md."""
 
 import argparse
@@ -11,6 +13,7 @@ import os
 from pathlib import Path
 
 from app.library import EPISODE_META, read_json, title_dir
+from app.library.film_details import film_folder, set_film
 from app.library.ingest import (
     IngestError,
     Options,
@@ -99,11 +102,20 @@ def main() -> None:
     _out(walk)
     _encoding(walk)
     walk.add_argument("--dry-run", action="store_true", help="only list what would be converted")
+    film = commands.add_parser("film", help="set the pictures and texts of a converted film")
+    film.add_argument("film", help="the film's title or its id in the library")
+    _out(film)
+    film.add_argument("--poster", type=Path, help="the poster, taller than wide")
+    film.add_argument("--backdrop", type=Path, help="a wide picture for its page and cards")
+    film.add_argument("--details", type=Path, help="film.json: synopsis, genres and names")
+    film.add_argument("--new-still", action="store_true", help="take a new frame from the video")
     args = parser.parse_args()
 
     try:
         if args.command == "scan":
             _scan(args)
+        elif args.command == "film":
+            _film(args)
         elif args.command == "lighter":
             _lighter(args)
         else:
@@ -126,6 +138,16 @@ def _scan(args: argparse.Namespace) -> None:
     )
     if report.failed:
         raise SystemExit(1)
+
+
+def _film(args: argparse.Namespace) -> None:
+    if args.out is None:
+        raise IngestError("Pass --out or set LOCAL_LIBRARY_DIR")
+    if not (args.poster or args.backdrop or args.details or args.new_still):
+        raise IngestError("Nothing to set: pass --poster, --backdrop, --details or --new-still")
+    folder = film_folder(args.out, args.film)
+    set_film(folder, args.details, args.poster, args.backdrop, args.new_still)
+    print(f"Done: {folder}")
 
 
 def _lighter_options(args: argparse.Namespace) -> LighterOptions:

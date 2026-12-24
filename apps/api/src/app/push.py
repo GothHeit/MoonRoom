@@ -16,6 +16,7 @@ from sqlalchemy import delete, select, update
 from app import webpush
 from app.config import Settings
 from app.db import new_session, utcnow
+from app.library import is_film_id
 from app.models import Notification, PushSubscription, User
 
 log = logging.getLogger(__name__)
@@ -108,9 +109,10 @@ def comment_path(n: Notification) -> str:
 
 def _place(n: Notification, lang: str) -> str:
     ep, ch = _PART[lang]
+    film = n.anime_id is not None and is_film_id(n.anime_id)  # one part, not worth naming
     part = (
         ep.format(n=n.episode)
-        if n.episode is not None
+        if n.episode is not None and not film
         else ch.format(n=n.chapter)
         if n.chapter is not None
         else None

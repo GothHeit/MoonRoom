@@ -116,4 +116,10 @@ describe("RoomPanel", () => {
     expect(onSay).toHaveBeenCalledWith("hello");
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("");
   });
+
+  it("has no episode tab for a film", () => {
+    setup("b", { anime_id: 2_000_000_001, votes: {} }, "chat");
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+    expect(screen.queryByRole("tab", { name: "Episode" })).not.toBeInTheDocument();
+  });
 });

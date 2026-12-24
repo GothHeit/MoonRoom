@@ -1,10 +1,10 @@
 import { getTranslations } from "next-intl/server";
 
 import { Avatar } from "@/components/ui/Avatar";
-import { placeholderFor } from "@/components/ui/PosterCard";
+import { placeholderFor, WideCover } from "@/components/ui/PosterCard";
 import { Row } from "@/components/ui/Row";
 import { Link } from "@/i18n/navigation";
-import { posterOf } from "@/lib/catalog";
+import { isLibraryTitle, wideArtOf } from "@/lib/catalog";
 import type { FriendRoomOut } from "@/lib/friends";
 
 const WIDE = "w-64 sm:w-80";
@@ -19,7 +19,6 @@ export async function FriendsRooms({ rooms }: { rooms: FriendRoomOut[] }) {
     <div className="pt-8">
       <Row title={t("rows.friendsRooms")} itemClassName={WIDE}>
         {rooms.map((room) => {
-          const image = posterOf(room.anime);
           const people = room.people.slice(0, SHOWN);
           const names = people.map((p) => p.username).join(", ");
           const more = room.watching - people.length;
@@ -29,15 +28,14 @@ export async function FriendsRooms({ rooms }: { rooms: FriendRoomOut[] }) {
               <div
                 className={`relative aspect-video overflow-hidden rounded-ui transition-transform duration-200 ease-out group-hover:scale-[1.03] group-focus-visible:scale-[1.03] group-active:scale-[0.98] ${placeholderFor(room.anime.id)}`}
               >
-                {image && (
-                  // eslint-disable-next-line @next/next/no-img-element -- thumbnails come from remote catalogs
-                  <img src={image} alt="" width={320} height={180} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-                )}
+                <WideCover title={room.anime.title} {...wideArtOf(room.anime)} />
                 <span className="absolute right-2.5 top-2.5 rounded-full bg-bg px-2.5 py-1 text-xs font-bold">{t("friendsRoom.watching", { count: room.watching })}</span>
               </div>
               <p className="mt-2.5 flex min-w-0 text-sm font-bold">
                 <span className="truncate">{room.anime.title}</span>
-                <span className="shrink-0 whitespace-pre text-muted">{` · ${t("episodeShort", { n: room.episode })}`}</span>
+                {!isLibraryTitle(room.anime.id) && (
+                  <span className="shrink-0 whitespace-pre text-muted">{` · ${t("episodeShort", { n: room.episode })}`}</span>
+                )}
               </p>
               <div className="flex min-h-11 items-center gap-2.5">
                 <span className="flex shrink-0">

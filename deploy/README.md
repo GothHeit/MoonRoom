@@ -216,6 +216,18 @@ for a library that is converted once and watched many times. `--preset` and `--c
    `--episodes 1,2` converts only some. A title keeps the name it was first given unless a
    later run names it again.
 
+   A film that isn't on MyAnimeList is converted with `--film --title "Moon" --year 2021`. Its
+   card and page show a frame of the video until you add a poster, a wide picture and texts
+   (all optional, any time, nothing is converted again):
+
+   ```sh
+   uv run python -m app.library film "Moon" --out /mnt/d/moonroom-library \
+     --poster poster.jpg --backdrop wide.jpg --details film.json
+   ```
+
+   `film.json` holds `synopsis`, `genres` and the film's other names (`title`), each in `en` and
+   `pt`; see `app/library/film_details.py`. `--new-still` picks a better frame from the video.
+
 3. Serve it: in `deploy/.env` set `COMPOSE_FILE=compose.yaml:compose.library.yaml` and
    `LIBRARY_DIR` to the library folder, add `local` to `VIDEO_SOURCES` (e.g.
    `zoko,animesdigital,local`), then `docker compose up -d`. The title then lists "Local

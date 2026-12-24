@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
+import { isLibraryTitle } from "@/lib/catalog";
 import { PART_PAGE, type CommentScope, type UserSummary } from "@/lib/comments";
 
 import { CommentList } from "./CommentList";
@@ -58,7 +59,9 @@ export function CommentsPanel({ scope, title, onClose, focusId, onTotal }: Props
   useEffect(() => {
     if (state === "ready") onTotalRef.current?.(total, locked);
   }, [state, total, locked]);
-  const part = scope.kind === "episode" ? t("episode", { n: scope.episode }) : t("chapter", { n: scope.chapter });
+  const film = scope.kind === "episode" && isLibraryTitle(scope.animeId);
+  const what = film ? "Film" : scope.kind === "episode" ? "Episode" : "Chapter";
+  const part = film ? t("film") : scope.kind === "episode" ? t("episode", { n: scope.episode }) : t("chapter", { n: scope.chapter });
 
   // Escape closes, and the page behind doesn't scroll while the panel is open.
   useEffect(() => {
@@ -91,7 +94,7 @@ export function CommentsPanel({ scope, title, onClose, focusId, onTotal }: Props
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="kicker truncate">
-                    {title} · {part}
+                    {film ? title : `${title} · ${part}`}
                   </p>
                   <h2 className="mt-1 flex items-baseline gap-2.5 text-3xl leading-none">
                     {t("heading")}
@@ -126,7 +129,7 @@ export function CommentsPanel({ scope, title, onClose, focusId, onTotal }: Props
               {state === "ready" && locked && (
                 <div className="pt-4">
                   {people.length > 0 && <Faces people={people} size={36} />}
-                  <h3 className="mt-4 font-display text-[1.75rem] font-normal leading-tight">{t(scope.kind === "episode" ? "lockedEpisode" : "lockedChapter")}</h3>
+                  <h3 className="mt-4 font-display text-[1.75rem] font-normal leading-tight">{t(`locked${what}`)}</h3>
                   <p className="mt-2 text-[15px] text-soft">
                     {total > 0 ? t("lockedBody", { names: names(people), count: total }) : t("lockedEmpty")}
                   </p>
@@ -136,9 +139,9 @@ export function CommentsPanel({ scope, title, onClose, focusId, onTotal }: Props
                 <>
                   <p className="mb-4 flex items-center gap-1.5 text-[13px] text-muted">
                     {icons.lock}
-                    {t(scope.kind === "episode" ? "finishedOnlyEpisode" : "finishedOnlyChapter")}
+                    {t(`finishedOnly${what}`)}
                   </p>
-                  <Composer submitLabel={t("post")} label={t("label")} placeholder={t(scope.kind === "episode" ? "placeholderEpisode" : "placeholderChapter")} onSubmit={comments.post} />
+                  <Composer submitLabel={t("post")} label={t("label")} placeholder={t(`placeholder${what}`)} onSubmit={comments.post} />
                   {items.length === 0 && (
                     <div className="mt-7 border-t border-line pt-7">
                       <h3 className="font-display text-2xl font-normal">{t("emptyTitle")}</h3>

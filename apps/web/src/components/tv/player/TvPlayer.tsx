@@ -26,6 +26,7 @@ import { audioToKeep } from "@/components/room/useRoomTracks";
 import { useRoomSync, type RoomBinding } from "@/components/room/useRoomSync";
 import { useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/api";
+import { isLibraryTitle } from "@/lib/catalog";
 import { AUTO_SOURCE, onwardStream } from "@/lib/pick-stream";
 import { warmPlayback } from "@/lib/warm-playback";
 import { watchHref, type Lang, type StreamChoice } from "@/lib/watch-target";
@@ -86,6 +87,7 @@ const PANEL_BUTTON: Record<Panel, string> = { language: "tvp-language", subtitle
  */
 export function TvPlayer(props: Props) {
   const { source, animeId, episode, title, episodes, thumbnails, poster, lang, startAt, subtitleLang, showSkips, room } = props;
+  const film = isLibraryTitle(animeId);
   const t = useTranslations("player");
   const tv = useTranslations("tv.player");
   const spoken = useSpokenName();
@@ -510,7 +512,7 @@ export function TvPlayer(props: Props) {
     source: [
       {
         title: t("source"),
-        options: (canSwitchStream ? streams : []).map((s) => ({
+        options: (canSwitchStream && !film ? streams : []).map((s) => ({
           key: `stream-${s.source}-${s.lang}`,
           label: streamLabel(names, s),
           selected: sameStream(s, picked),
@@ -534,11 +536,12 @@ export function TvPlayer(props: Props) {
       },
     ],
   };
-  const panelTitle: Record<Panel, string> = { language: t("language.title"), subtitles: t("subtitles"), audio: t("audio"), source: canSwitchStream ? t("source") : t("settings.quality") };
+  const panelTitle: Record<Panel, string> = { language: t("language.title"), subtitles: t("subtitles"), audio: t("audio"), source: canSwitchStream && !film ? t("source") : t("settings.quality") };
   const others = canSwitchStream ? streams.filter((s) => !sameStream(s, { source, lang })) : [];
   // This TV's video comes from another source than the room's, so it may not line up exactly.
   const otherSource = room && url && !automatic && !following && !sameStream(playingFrom, { source, lang }) ? streamLabel(names, { source, lang }) : null;
-  const sourceLine = automatic ? t("autoPlaying", { stream: playingName }) : playingName;
+  // A film only plays from the library, so naming the source tells the viewer nothing.
+  const sourceLine = film ? null : automatic ? t("autoPlaying", { stream: playingName }) : playingName;
 
   return (
     <div
@@ -610,12 +613,12 @@ export function TvPlayer(props: Props) {
       {!error && waiting && !ended && !blocked && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center" role="status">
           <span className="h-20 w-20 animate-spin rounded-full border-[6px] border-line-strong border-t-accent" />
-          <span className="sr-only">{t("loading")}</span>
+          <span className="sr-only">{t(film ? "loadingFilm" : "loading")}</span>
         </div>
       )}
 
       {error && (
-        <TvPlayerError error={error} onRetry={retry} onExit={exit} others={others} names={names} onSwitch={switchStream} />
+        <TvPlayerError error={error} film={film} onRetry={retry} onExit={exit} others={others} names={names} onSwitch={switchStream} />
       )}
 
       {blocked && !error && <TvJoinCard onJoin={sync.unblock} />}
@@ -623,6 +626,7 @@ export function TvPlayer(props: Props) {
       {ended && !error && !blocked && (
         <TvEndCard
           title={title}
+          film={film}
           next={next}
           nextTitle={next !== undefined ? (art?.episodes?.[next]?.title ?? null) : null}
           still={next !== undefined ? (thumbnails[next] ? `/api/proxy${thumbnails[next]}` : (art?.episodes?.[next]?.image ?? null)) : null}
@@ -661,7 +665,7 @@ export function TvPlayer(props: Props) {
           <div className="absolute inset-x-0 bottom-0 h-[22rem] bg-gradient-to-t from-black/90 via-black/60 to-transparent" />
           <div className="absolute left-[var(--tv-x)] right-[var(--tv-x)] top-12 flex items-baseline gap-6">
             <p className="min-w-0 truncate font-display text-[4rem] leading-tight">{title}</p>
-            <p className="shrink-0 text-[2.25rem] font-bold text-soft">{t("episode", { episode })}</p>
+            {!film && <p className="shrink-0 text-[2.25rem] font-bold text-soft">{t("episode", { episode })}</p>}
             {room && <div className="ml-auto shrink-0 self-center pl-6">{room.topBar}</div>}
           </div>
           {otherSource && (
@@ -687,8 +691,8 @@ export function TvPlayer(props: Props) {
                 {tracks.length > 0 && <TvControl focusKey="tvp-subtitles" label={t("subtitles")} onPress={() => setPanel("subtitles")} />}
                 {audioNames.length > 1 && <TvControl focusKey="tvp-audio" label={t("audio")} onPress={() => setPanel("audio")} />}
                 {/* A room's guest can't move the room to another source; what is left is the picture quality. */}
-                {(canSwitchStream || hls.qualities.length > 1) && (
-                  <TvControl focusKey="tvp-source" label={canSwitchStream ? t("source") : t("settings.quality")} onPress={() => setPanel("source")} />
+                {((canSwitchStream && !film) || hls.qualities.length > 1) && (
+                  <TvControl focusKey="tvp-source" label={canSwitchStream && !film ? t("source") : t("settings.quality")} onPress={() => setPanel("source")} />
                 )}
               </div>
             </div>

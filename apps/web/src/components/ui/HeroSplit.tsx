@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { artImage } from "./artImage";
+import { BlankCover, placeholderFor } from "./PosterCard";
 
 // The art side is 3/5 of the window from md up, the whole width on phones.
 export const HERO_SIZES = "(min-width: 768px) 60vw, 100vw";
@@ -11,6 +12,8 @@ type Props = {
   /** A portrait poster: stands whole on a flat panel when there is no wide picture. */
   poster?: string | null;
   posterAlt?: string;
+  /** The title, set on a plain cover where the poster would stand when there is no picture at all. */
+  blank?: string;
   eager?: boolean;
   /** Painted over the picture inside the art side, e.g. wide art that streams in after the poster. */
   overlay?: ReactNode;
@@ -23,7 +26,7 @@ type Props = {
  * Hero with the show's art on the right side up to the window's edge and the text on the flat
  * background beside it. On phones the art sits on top, full width, and the text below.
  */
-export function HeroSplit({ art, poster, posterAlt = "", eager = true, overlay, shortSplit = false, children }: Props) {
+export function HeroSplit({ art, poster, posterAlt = "", blank, eager = true, overlay, shortSplit = false, children }: Props) {
   const image = art ?? poster;
   const loading = { fetchPriority: eager ? "high" : "auto", loading: eager ? "eager" : "lazy" } as const;
   return (
@@ -65,6 +68,11 @@ export function HeroSplit({ art, poster, posterAlt = "", eager = true, overlay, 
               />
             </>
           ))}
+        {!image && blank && (
+          <div className={`absolute inset-y-4 left-1/2 aspect-[2/3] -translate-x-1/2 overflow-hidden rounded-ui md:inset-y-10 ${placeholderFor(blank)}`}>
+            <BlankCover title={blank} className="items-start p-3 text-xl md:p-6 md:text-4xl" />
+          </div>
+        )}
         {overlay}
       </div>
     </div>

@@ -19,12 +19,15 @@ const ERRORS = [
 ];
 
 /** The translated text for an error code, or the generic one for a code with no text. */
-export function errorKey(code: string): string {
+export function errorKey(code: string, film = false): string {
+  if (film && code === "not_available") return "errors.film_not_available";
   return `errors.${ERRORS.includes(code) ? code : "unknown"}`;
 }
 
 type Props = {
   error: string;
+  /** A film is one part: the text doesn't say "episode". */
+  film?: boolean;
   backHref: string;
   onRetry: () => void;
   /** Other sources and sub/dub versions to offer; empty when this viewer can't switch. */
@@ -33,12 +36,12 @@ type Props = {
   onSwitch: (to: StreamChoice) => void;
 };
 
-export function ErrorPanel({ error, backHref, onRetry, others, names, onSwitch }: Props) {
+export function ErrorPanel({ error, film, backHref, onRetry, others, names, onSwitch }: Props) {
   const t = useTranslations("player");
   return (
     <div className="absolute inset-0 flex items-center justify-center p-6">
       <div role="alert" className="max-w-md text-center">
-        <p className="text-lg font-medium">{t(errorKey(error))}</p>
+        <p className="text-lg font-medium">{t(errorKey(error, film))}</p>
         <div className="mt-6 flex justify-center gap-3">
           {error !== "source_not_found" && error !== "not_available" && (
             <button type="button" onClick={onRetry} className="press inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-5 py-2 text-sm font-bold text-on-accent">

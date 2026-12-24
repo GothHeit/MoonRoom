@@ -13,6 +13,7 @@ type Props = {
   href: string;
   title: string;
   image?: string | null;
+  poster?: string | null;
   caption?: string;
   progress?: number;
 };

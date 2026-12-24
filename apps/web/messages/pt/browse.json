@@ -25,6 +25,7 @@
     "resultsFor": "Resultados para “{q}”",
     "prompt": "Digite um título ou escolha um gênero.",
     "byGenre": "Explorar por gênero",
+    "films": "Filmes",
     "empty": "Nada encontrado para “{q}”.",
     "emptyHint": "Confira a grafia, tente um nome mais curto ou explore por gênero.",
     "browse": "Explorar títulos",

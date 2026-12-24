@@ -420,10 +420,13 @@ async def _resolve_share(request: Request, session: Session, share: ShareIn) -> 
         if art is not None:
             still = art.episodes.get(share.episode) if share.episode is not None else None
             image = (still.image if still else None) or art.backdrop
+        if (files := node.get("film_files")) and files["backdrop"]:
+            # The signed links of the film's own pictures expire and belong to one viewer.
+            image = f"/watch/films/{share.id}/backdrop"
     return {
         "anime_id": share.id if share.kind == "anime" else None,
         "manga_id": share.id if share.kind == "manga" else None,
-        "episode": share.episode,
+        "episode": None if node.get("film") else share.episode,
         "chapter": share.chapter,
         "share_title": str(node["title"])[:300],
         "share_image": image if image and len(image) <= 500 else None,

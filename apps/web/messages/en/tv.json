@@ -18,10 +18,11 @@
     },
     "search": {
       "title": "Search",
-      "label": "Search anime",
-      "placeholder": "Search anime",
+      "label": "Search anime and films",
+      "placeholder": "Search anime and films",
       "prompt": "Type a title, or pick a genre above.",
       "byGenre": "Browse by genre",
+      "films": "Films",
       "resultsFor": "Results for “{q}”",
       "empty": "Nothing found for “{q}”.",
       "emptyGenre": "Nothing in this genre yet.",
@@ -88,6 +89,7 @@
       "timeline": "Timeline",
       "timeOf": "{time} of {total}",
       "errorTitle": "This episode won’t play",
+      "errorTitleFilm": "This film won’t play",
       "upNext": "Up next",
       "startsIn": "Starts in {seconds, plural, one {# second} other {# seconds}}",
       "paused": "Ready when you are.",
@@ -97,7 +99,7 @@
       "subtitleLook": "Subtitle look",
       "styled": "As released (styled)",
       "plain": "Simple (lighter for the TV)",
-      "nothingElse": "Nothing else to pick for this episode."
+      "nothingElse": "Nothing else to pick here."
     },
     "room": {
       "endedBody": "Your friends closed it, or everyone left.",

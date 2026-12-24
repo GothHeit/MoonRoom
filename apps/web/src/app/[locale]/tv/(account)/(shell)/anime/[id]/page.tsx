@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { artUrl } from "@/lib/catalog";
 import { getLocale, getTranslations, setRequestLocale } from "next-intl/server";
 import { errorCode } from "@app/api-client";
 import { cache, Suspense } from "react";
 
+import { playLabel } from "@/components/title/WatchParts";
 import { titleArt } from "@/components/title/titleArt";
 import { watchPlan } from "@/components/title/watchPlan";
 import { TvPosterCard } from "@/components/tv/TvCards";
@@ -17,9 +17,10 @@ import { TvRowSkeleton } from "@/components/tv/TvSkeleton";
 import { TvSynopsis } from "@/components/tv/TvSynopsis";
 import { tvHref } from "@/components/tv/paths";
 import { artImage } from "@/components/ui/artImage";
+import { BlankCover, placeholderFor } from "@/components/ui/PosterCard";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { APP_NAME } from "@/lib/brand";
-import { animeHref, isLibraryTitle, type ListStatus } from "@/lib/catalog";
+import { animeHref, artUrl, filmFacts, isLibraryTitle, type FilmOut, type ListStatus } from "@/lib/catalog";
 import { genreName } from "@/lib/genres";
 import { serverApi, unwrap } from "@/lib/server-api";
 import { cleanSynopsis } from "@/lib/synopsis";
@@ -43,13 +44,13 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/tv/anime
 }
 
 /** The one pill: play, continue or rewatch, once the sources answered. */
-async function Play({ id }: { id: number }) {
+async function Play({ id, film }: { id: number; film?: FilmOut | null }) {
   const [plan, t, tv] = await Promise.all([watchPlan(id), getTranslations("titlePage"), getTranslations("tv.title")]);
-  if (!plan) return <p className="text-[1.75rem] text-muted">{tv("unavailable")}</p>;
+  if (!plan) return <p className="text-[1.75rem] text-muted">{film ? t("filmUnavailable") : tv("unavailable")}</p>;
   return (
     <TvPillLink href={tvHref(plan.href)} focusKey="tv-title-play">
       <span aria-hidden="true">▶</span>
-      {plan.next.resume ? t("continue", { episode: plan.next.episode }) : plan.next.rewatch ? t("rewatch") : t("play", { episode: plan.next.episode })}
+      {playLabel(t, plan, film)}
     </TvPillLink>
   );
 }
@@ -69,12 +70,12 @@ async function ListControl({ id }: { id: number }) {
   return status === "unavailable" ? null : <TvListControl animeId={id} initial={status} />;
 }
 
-async function WideArt({ id, poster }: { id: number; poster?: string | null }) {
+async function WideArt({ id, poster, known }: { id: number; poster?: string | null; known?: string | null }) {
   const locale = await getLocale();
-  const art = await titleArt(id, locale);
-  if (art.backdrop) {
+  const backdrop = known ?? (await titleArt(id, locale)).backdrop;
+  if (backdrop) {
     // eslint-disable-next-line @next/next/no-img-element -- remote catalog art
-    return <img {...artImage(art.backdrop, "60vw")} alt="" fetchPriority="high" decoding="async" className="art-fade-in absolute inset-0 h-full w-full object-cover" />;
+    return <img {...artImage(backdrop, "60vw")} alt="" fetchPriority="high" decoding="async" className="art-fade-in absolute inset-0 h-full w-full object-cover" />;
   }
   if (!poster) return null;
   // No wide art: the poster, blurred and dimmed, fills the panel behind the sharp one (as on the web).
@@ -114,7 +115,8 @@ export default async function TvTitlePage({ params }: PageProps<"/[locale]/tv/an
   const anime = await unwrap(details(id, locale), locale, "tv");
   const label = (group: string, key: string | null | undefined, values?: Record<string, string | number>) =>
     key && t.has(`${group}.${key}`) ? t(`${group}.${key}`, values) : key;
-  const facts = [
+  const film = anime.film;
+  const showFacts = [
     anime.mean != null && t("score", { score: anime.mean.toFixed(2) }),
     anime.start_season && label("season", anime.start_season.season, { year: anime.start_season.year }),
     label("mediaType", anime.media_type),
@@ -124,7 +126,8 @@ export default async function TvTitlePage({ params }: PageProps<"/[locale]/tv/an
       .map((g) => genreName(tGenres, g))
       .join(", "),
   ].filter(Boolean) as string[];
-  const english = anime.alternative_titles?.en;
+  const facts = film ? filmFacts(anime) : showFacts;
+  const otherName = film ? film.local_title : anime.alternative_titles?.en;
   const poster = artUrl(anime.main_picture?.large ?? anime.main_picture?.medium);
   const long = anime.title.length > 28;
 
@@ -134,7 +137,7 @@ export default async function TvTitlePage({ params }: PageProps<"/[locale]/tv/an
       <div data-tv-section="top" className="grid min-h-[37rem] grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex min-w-0 flex-col justify-center py-10 pl-[var(--tv-x)] pr-14">
           <h1 className={`line-clamp-3 break-words leading-[0.95] tracking-[-0.02em] ${long ? "text-[4.25rem]" : "text-[5.5rem]"}`}>{anime.title}</h1>
-          {english && english !== anime.title && <p className="mt-3 line-clamp-1 text-[1.75rem] text-muted">{english}</p>}
+          {otherName && otherName !== anime.title && <p className="mt-3 line-clamp-1 text-[1.75rem] text-muted">{otherName}</p>}
           {facts.length > 0 && <p className="mt-5 text-[1.5rem] font-medium text-soft">{facts.join(" · ")}</p>}
           <TvSynopsis title={anime.title} text={cleanSynopsis(anime.synopsis) || t("noSynopsis")} />
           <div className="mt-7 flex flex-wrap items-center gap-6">
@@ -146,7 +149,7 @@ export default async function TvTitlePage({ params }: PageProps<"/[locale]/tv/an
                 </div>
               }
             >
-              <Play id={id} />
+              <Play id={id} film={film} />
             </Suspense>
             <Suspense fallback={null}>
               <ListControl id={id} />
@@ -154,15 +157,22 @@ export default async function TvTitlePage({ params }: PageProps<"/[locale]/tv/an
           </div>
         </div>
         <div className="relative overflow-hidden rounded-bl-ui bg-surface">
+          {film && !film.backdrop && !poster && (
+            <div className={`absolute inset-y-10 left-1/2 aspect-[2/3] -translate-x-1/2 overflow-hidden rounded-ui ${placeholderFor(anime.title)}`}>
+              <BlankCover title={anime.title} className="items-start p-8 text-[3.25rem]" />
+            </div>
+          )}
           <Suspense fallback={null}>
-            <WideArt id={id} poster={poster} />
+            <WideArt id={id} poster={poster} known={artUrl(film?.backdrop)} />
           </Suspense>
         </div>
       </div>
       <div className="space-y-8 pt-12">
-        <Suspense fallback={<TvRowSkeleton wide />}>
-          <Episodes id={id} locale={locale} />
-        </Suspense>
+        {!film && (
+          <Suspense fallback={<TvRowSkeleton wide />}>
+            <Episodes id={id} locale={locale} />
+          </Suspense>
+        )}
         {!!anime.related_anime?.length && (
           <TvRow title={t("related")} focusKey="tv-related">
             {anime.related_anime.map((r) => (

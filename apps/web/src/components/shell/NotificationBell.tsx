@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Link } from "@/i18n/navigation";
 import { api } from "@/lib/api";
+import { isLibraryTitle } from "@/lib/catalog";
 import { commentHref } from "@/lib/comments";
 import { profileHref } from "@/lib/friends";
 import { usePresence } from "@/lib/use-presence";
@@ -126,13 +127,16 @@ export function NotificationBell() {
   function place(item: Item) {
     const title = item.title ?? "";
     if (item.kind !== "comment_reply") return title;
-    const part = item.episode != null ? tc("episode", { n: item.episode }) : item.chapter != null ? tc("chapter", { n: item.chapter }) : null;
+    const film = item.anime_id != null && isLibraryTitle(item.anime_id);
+    const part = item.episode != null && !film ? tc("episode", { n: item.episode }) : item.chapter != null ? tc("chapter", { n: item.chapter }) : null;
     return [title, part].filter(Boolean).join(" · ") || tc("heading");
   }
 
   function detail(item: Item) {
     if (item.kind === "room_invite") {
-      return item.room_active === false ? t("roomEnded") : t("roomWhat", { title: item.title ?? "", episode: item.episode ?? 0 });
+      if (item.room_active === false) return t("roomEnded");
+      if (item.anime_id != null && isLibraryTitle(item.anime_id)) return item.title;
+      return t("roomWhat", { title: item.title ?? "", episode: item.episode ?? 0 });
     }
     if (item.kind === "new_episode") return t("episode", { episode: item.episode ?? 0 });
     if (item.kind === "new_chapter") return t("chapter", { chapter: item.episode ?? 0 });

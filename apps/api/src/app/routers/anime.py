@@ -9,7 +9,7 @@ from app import hls
 from app.choose import union_episodes
 from app.deps import CurrentSessionId, CurrentUser, Session, throttle
 from app.errors import ApiError
-from app.films import search_films, with_poster
+from app.films import films, for_viewer, search_films
 from app.ids import AnimeId
 from app.library import is_film_id
 from app.mal.client import MalClient, is_safe
@@ -75,15 +75,27 @@ async def search(
     user: CurrentUser,
     sid: CurrentSessionId,
     q: Annotated[str, Query(min_length=1, max_length=100)],
+    lang: Annotated[Literal["en", "pt"], Query()] = "en",
 ):
     # The library's own films come first, and can be found with fewer letters.
     viewer = hls.Viewer(str(user.id), str(sid))
-    mine = [with_poster(n, viewer) for n in await search_films(q)]
+    mine = [for_viewer(n, viewer, lang) for n in await search_films(q)]
     # MyAnimeList answers 400 to a query under three characters, so don't ask it.
     if len(q.strip()) < MIN_SEARCH_CHARS:
         return AnimeListOut(data=_cards(mine))
     result = await _mal(request).search(q.strip(), user.show_nsfw)
     return AnimeListOut(data=_cards([*mine, *(i["node"] for i in result["data"])]))
+
+
+@router.get("/films", response_model=AnimeListOut)
+async def library_films(
+    user: CurrentUser,
+    sid: CurrentSessionId,
+    lang: Annotated[Literal["en", "pt"], Query()] = "en",
+):
+    """Every film in the local library, by title."""
+    viewer = hls.Viewer(str(user.id), str(sid))
+    return AnimeListOut(data=_cards([for_viewer(n, viewer, lang) for n in await films()]))
 
 
 @router.get("/top", response_model=AnimeListOut)
@@ -131,7 +143,9 @@ async def details(
     mal = _mal(request)
     raw = await mal.visible_details(anime_id, user.show_nsfw)
     if is_film_id(anime_id):
-        raw = with_poster(raw, hls.Viewer(str(user.id), str(sid)))
+        return AnimeDetailsOut.model_validate(
+            for_viewer(raw, hls.Viewer(str(user.id), str(sid)), lang)
+        )
     synopsis, synopsis_lang = raw.get("synopsis"), "en" if raw.get("synopsis") else None
     synopses = request.app.state.pt_synopses
     if lang == "pt" and synopses is not None and (pt := await synopses.get(raw)):

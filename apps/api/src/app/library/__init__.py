@@ -24,11 +24,16 @@ MASTER = "master.m3u8"
 FONTS_DIR = "fonts"
 FONT_INDEX = "fonts.json"
 THUMBNAIL = "thumb.jpg"
-POSTER = "poster.jpg"
+# A film's own files, next to its title.json. All are optional: see app.library.film_details.
+FILM_DETAILS = "film.json"  # synopsis, genres and other names, per language
+FILM_POSTER = "cover.jpg"  # the real poster, 2:3
+FILM_BACKDROP = "backdrop.jpg"  # a wide picture chosen for the film
+FILM_STILL = "still.jpg"  # a frame of the film, the wide picture until there is a backdrop
+OLD_FILM_STILL = "poster.jpg"  # the frame films converted before still.jpg have
 
 # Films and other titles that aren't on MyAnimeList get ids from this range, which MAL never
 # reaches and which still fits the database's int columns. They live in the library like any
-# other title (<root>/<id>/sub), with a poster and a few details in title.json.
+# other title (<root>/<id>/sub), with a few details in title.json and the files above.
 FILM_ID_BASE = 2_000_000_000
 FILM_ID_SPAN = 100_000_000
 

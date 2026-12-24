@@ -2,6 +2,7 @@ import shutil
 import struct
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -11,6 +12,14 @@ from app import films as _films
 from app import hls
 from app.config import get_settings
 from app.library import EPISODE_META, film_id, is_film_id, read_json, write_json
+from app.library.film_details import (
+    SAMPLE_H,
+    SAMPLE_W,
+    check_details,
+    film_folder,
+    find_bars,
+    set_film,
+)
 from app.library.fonts import font_names
 from app.library.ingest import (
     IngestError,
@@ -513,7 +522,7 @@ def test_scan_converts_every_folder_with_a_manifest(tmp_path: Path):
 
 @pytest.fixture(scope="module")
 def films(tmp_path_factory) -> tuple[Path, int]:
-    """A film that isn't on MAL, converted once: kept as HEVC, one episode, a poster."""
+    """A film that isn't on MAL, converted once: kept as HEVC, one episode, a still."""
     originals = tmp_path_factory.mktemp("Moon Film")
     make_episode(originals, "Moon.Film.2021.2160p.mkv", make_font("Test Sans"))
     root = tmp_path_factory.mktemp("films")
@@ -542,7 +551,7 @@ def test_film_is_only_repackaged(films: tuple[Path, int]):
     title = root / str(film) / "sub"
     meta = read_json(title / "title.json")
     assert meta["film"] is True and meta["year"] == 2021 and meta["episodes"] == [1]
-    assert (title / "poster.jpg").stat().st_size > 0
+    assert (title / "still.jpg").stat().st_size > 0 and not (title / "cover.jpg").exists()
     assert read_json(title / "1" / EPISODE_META)["variants"] == ["hevc"]
     assert not (title / "1" / "h264").exists()
 
@@ -559,8 +568,12 @@ async def test_film_shows_in_search_and_details_and_plays(client, session, films
     assert [a["id"] for a in found["data"][:1]] == [film]
     card = found["data"][0]
     assert card["title"] == "Moon Film" and card["start_season"]["year"] == 2021
-    poster = await client.get(proxied(card["main_picture"]["medium"].removeprefix("/watch/")))
-    assert poster.headers["content-type"] == "image/jpeg"
+    # A frame of the film is a wide picture, never its poster.
+    assert card["main_picture"] is None and card["film"]["runtime_seconds"] == 2
+    still = await client.get(proxied(card["film"]["backdrop"].removeprefix("/watch/")))
+    assert still.headers["content-type"] == "image/jpeg"
+    every = (await client.get("/anime/films", headers=headers)).json()
+    assert [a["id"] for a in every["data"]] == [film]
 
     details = (await client.get(f"/anime/{film}", headers=headers)).json()
     assert details["title"] == "Moon Film" and details["media_type"] == "movie"
@@ -570,6 +583,85 @@ async def test_film_shows_in_search_and_details_and_plays(client, session, films
     master = await client.get(play["url"], headers=headers)
     variants = [line for line in master.text.splitlines() if line.startswith("hls?u=file")]
     assert len(variants) == 1
+
+
+def make_picture(out: Path, size: str) -> Path:
+    subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size={size}",
+         "-frames:v", "1", str(out)],
+        check=True,
+    )  # fmt: skip
+    return out
+
+
+@needs_ffmpeg
+async def test_film_poster_backdrop_and_texts(client, session, films, monkeypatch, tmp_path: Path):
+    source, film = films
+    root = tmp_path / "library"
+    shutil.copytree(source, root)
+    folder = film_folder(root, "Moon Film")
+    assert folder == film_folder(root, str(film))
+    details = tmp_path / "film.json"
+    write_json(
+        details,
+        {
+            "title": {"pt": "Lua"},
+            "synopsis": {"en": "A moon.", "pt": "Uma lua."},
+            "genres": {"en": ["Science Fiction"], "pt": ["Ficção científica"]},
+        },
+    )
+    tall = make_picture(tmp_path / "tall.png", "400x600")
+    wide = make_picture(tmp_path / "wide.png", "640x360")
+    set_film(folder, details, tall, wide)
+    with pytest.raises(IngestError, match="taller than wide"):
+        set_film(folder, poster=wide)
+    assert not list(folder.glob(".partial*"))
+
+    monkeypatch.setattr(get_settings(), "local_library_dirs", str(root))
+    fastapi_app.state.sources = {"local": LocalSource(root)}
+    _films._cache.clear()
+    _, headers = await make_user(session, "kafka")
+
+    async def page(lang: str) -> dict:
+        r = await client.get(f"/anime/{film}", params={"lang": lang}, headers=headers)
+        return r.json()
+
+    pt, en = await page("pt"), await page("en")
+    assert (pt["synopsis"], pt["synopsis_lang"]) == ("Uma lua.", "pt")
+    assert pt["film"]["genres"] == ["Ficção científica"] and pt["film"]["local_title"] == "Lua"
+    assert (en["synopsis"], en["film"]["local_title"]) == ("A moon.", None)
+    assert "cover.jpg" in en["main_picture"]["large"] and "backdrop.jpg" in en["film"]["backdrop"]
+    # The steady address a shared card uses, for any signed-in friend.
+    shared = await client.get(f"/watch/films/{film}/backdrop", headers=headers)
+    assert shared.headers["content-type"] == "image/jpeg"
+    assert (await client.get(f"/watch/films/{film}/backdrop")).status_code == 401
+    missing = await client.get("/watch/films/2000000042/backdrop", headers=headers)
+    assert missing.status_code == 404
+    found = (await client.get("/anime/search", params={"q": "lu"}, headers=headers)).json()
+    assert [a["id"] for a in found["data"]] == [film]
+
+
+def test_film_details_are_checked():
+    assert check_details({"genres": {"en": ["Drama"]}}) == {"genres": {"en": ["Drama"]}}
+    mistakes: list[Any] = [[], {"cast": {}}, {"title": "Lua"}, {"synopsis": {"fr": "x"}},
+                  {"genres": {"en": "Drama"}}, {"title": {"pt": " "}}]  # fmt: skip
+    for wrong in mistakes:
+        with pytest.raises(IngestError):
+            check_details(wrong)
+
+
+def test_black_bars_are_found():
+    def frame(top: int) -> bytes:
+        light = bytes([120]) * SAMPLE_W
+        dark = bytes(SAMPLE_W)
+        return b"".join(dark if y < top or y >= SAMPLE_H - top else light for y in range(SAMPLE_H))
+
+    assert (
+        whole := find_bars(frame(0))
+    ) and whole.crop() == "crop=iw*1.0000:ih*1.0000:iw*0.0000:ih*0.0000"
+    bars = find_bars(frame(20))
+    assert bars and bars.top == bars.bottom == 21 / SAMPLE_H and bars.left == 0
+    assert find_bars(bytes(SAMPLE_W * SAMPLE_H)) is None
 
 
 HDR = (

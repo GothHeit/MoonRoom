@@ -116,6 +116,16 @@
               }
             ]
           },
+          "film": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilmOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "genres": {
             "items": {
               "$ref": "#/components/schemas/Genre"
@@ -257,6 +267,16 @@
               }
             ],
             "title": "End Date"
+          },
+          "film": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FilmOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "genres": {
             "items": {
@@ -1376,6 +1396,53 @@
           "email_recovery"
         ],
         "title": "FeaturesOut",
+        "type": "object"
+      },
+      "FilmOut": {
+        "description": "What only a film from the local library has. It has no episodes to show, so its cards and\npages use the length instead.",
+        "properties": {
+          "backdrop": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "local_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local Title"
+          },
+          "runtime_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runtime Seconds"
+          }
+        },
+        "title": "FilmOut",
         "type": "object"
       },
       "ForgotIn": {
@@ -6328,6 +6395,59 @@
         ]
       }
     },
+    "/anime/films": {
+      "get": {
+        "description": "Every film in the local library, by title.",
+        "operationId": "library_films_anime_films_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "enum": [
+                "en",
+                "pt"
+              ],
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnimeListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Library Films",
+        "tags": [
+          "anime"
+        ]
+      }
+    },
     "/anime/genres": {
       "get": {
         "operationId": "genres_anime_genres_get",
@@ -6370,6 +6490,20 @@
               "maxLength": 100,
               "minLength": 1,
               "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "enum": [
+                "en",
+                "pt"
+              ],
+              "title": "Lang",
               "type": "string"
             }
           }

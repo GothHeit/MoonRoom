@@ -8,6 +8,7 @@ import { PlayerIcon } from "@/components/player/icons";
 import { formatTime } from "@/components/player/progress";
 import { useSpokenName } from "@/components/player/useSpokenName";
 import { Avatar as UserAvatar } from "@/components/ui/Avatar";
+import { isLibraryTitle } from "@/lib/catalog";
 import type { AvatarInfo } from "@/lib/avatar";
 
 import type { ChatLine, RoomState } from "./useRoom";
@@ -45,7 +46,8 @@ export function RoomPanel({ room, meId, messages, episodes, tab, onTab, onSay, o
   return (
     <div className="flex h-full min-h-0 flex-col text-sm">
       <div role="tablist" aria-label={t("tabsLabel")} className="flex shrink-0 gap-1 border-b border-line p-2">
-        {TABS.map((name) => (
+        {/* A film has no other episode to vote for. */}
+        {TABS.filter((name) => name !== "episode" || !isLibraryTitle(room.anime_id)).map((name) => (
           <button
             key={name}
             type="button"

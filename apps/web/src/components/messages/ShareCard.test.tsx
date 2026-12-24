@@ -41,4 +41,9 @@ describe("ShareCard", () => {
     expect(screen.getByText("Episode 4")).toBeInTheDocument();
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
+
+  it("loads a film's own picture through the site", () => {
+    const { container } = renderCard({ ...show, id: 2_000_000_001, episode: null, title: "Dune", image: "/watch/films/2000000001/backdrop" });
+    expect(container.querySelector("img")).toHaveAttribute("src", "/api/proxy/watch/films/2000000001/backdrop");
+  });
 });
