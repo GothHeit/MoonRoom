@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 
+import player from "../../../messages/en/player.json";
 import intl from "../../../messages/en/room.json";
 import { RoomPanel, type PanelTab } from "./RoomPanel";
 import type { ChatLine, RoomState } from "./useRoom";
@@ -15,6 +16,7 @@ const room: RoomState = {
   title: "One Piece",
   episode: 1,
   lang: "sub",
+  language: null,
   locked: false,
   open: true,
   members: [
@@ -39,7 +41,7 @@ function setup(meId: string, overrides: Partial<RoomState> = {}, tab: PanelTab =
     onOpen: vi.fn(),
   };
   render(
-    <NextIntlClientProvider locale="en" messages={intl}>
+    <NextIntlClientProvider locale="en" messages={{ ...intl, ...player }}>
       <RoomPanel room={{ ...room, ...overrides }} meId={meId} messages={messages} episodes={[1, 2, 3]} tab={tab} {...handlers} />
     </NextIntlClientProvider>,
   );

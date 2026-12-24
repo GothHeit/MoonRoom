@@ -11,6 +11,8 @@ import { useToast } from "@/components/ui/Toast";
 import { RoomEnded } from "./RoomEnded";
 import { RoomOverlay } from "./RoomOverlay";
 import { Avatar, RoomPanel, type PanelTab } from "./RoomPanel";
+import { useRoomEpisodes } from "./useRoomEpisodes";
+import { useRoomTracks } from "./useRoomTracks";
 import { useRoom, type ChatMessage, type RoomState } from "./useRoom";
 
 const ACTION_ERRORS = [
@@ -53,7 +55,7 @@ type Props = {
   debug?: boolean;
 };
 
-export function RoomClient({ initial, meId, episodes, subtitleLang, subtitleStyle, showSkips, debug = false }: Props) {
+export function RoomClient({ initial, meId, episodes: listed, subtitleLang, subtitleStyle, showSkips, debug = false }: Props) {
   const t = useTranslations("room");
   const toast = useToast();
   const {
@@ -67,6 +69,7 @@ export function RoomClient({ initial, meId, episodes, subtitleLang, subtitleStyl
     reconnecting,
     reactions,
     toasts,
+    switched,
     send,
     setBuffering,
     reportPosition,
@@ -82,6 +85,8 @@ export function RoomClient({ initial, meId, episodes, subtitleLang, subtitleStyl
     if (code === "controls_locked") return;
     toast(t(`actionErrors.${ACTION_ERRORS.includes(code) ? code : "unknown"}`), "error");
   });
+  const { episodes } = useRoomEpisodes(room, { episodes: listed, thumbnails: {} });
+  const tracks = useRoomTracks(room.language, subtitleLang);
   const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => false);
   // Null until the viewer opens or closes it: then the screen size decides.
   const [chosen, setChosen] = useState<boolean | null>(null);
@@ -108,7 +113,8 @@ export function RoomClient({ initial, meId, episodes, subtitleLang, subtitleStyl
     setChosen(true);
   }
 
-  const canControl = !room.locked || room.host_id === meId;
+  const host = room.host_id === meId;
+  const canControl = !room.locked || host;
   const pill = "press flex h-11 shrink-0 items-center gap-2 rounded-full text-sm font-bold";
   const topBar = (
     <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -170,6 +176,8 @@ export function RoomClient({ initial, meId, episodes, subtitleLang, subtitleStyl
       reactions={reactions}
       reconnecting={reconnecting}
       waitingFor={waitingFor}
+      // The host just picked it: the menu and the player already told them.
+      switched={host ? null : switched}
     />
   );
 
@@ -184,7 +192,8 @@ export function RoomClient({ initial, meId, episodes, subtitleLang, subtitleStyl
         episodes={episodes}
         lang={room.lang as Lang}
         startAt={0}
-        subtitleLang={subtitleLang}
+        audio={tracks.audio}
+        subtitleLang={tracks.subtitleLang}
         subtitleStyle={subtitleStyle}
         showSkips={showSkips}
         room={{
@@ -201,7 +210,15 @@ export function RoomClient({ initial, meId, episodes, subtitleLang, subtitleStyl
             rtt: () => clock.rtt.current,
           },
           pickEpisode: (episode) => void voteEpisode(episode),
-          switchStream: room.host_id === meId ? switchStream : undefined,
+          switchStream: host ? switchStream : undefined,
+          pickLanguage: host
+            ? (to, language) => {
+                tracks.forgetOwn();
+                return switchStream(to, language);
+              }
+            : undefined,
+          language: room.language ?? null,
+          keepOwnTracks: tracks.keepOwn,
           onLocked: () => toast(t("locked"), "error"),
           debug: debug ? { offset: () => clock.offset.current, rtt: () => clock.rtt.current } : undefined,
           frame: open ? PLAYER_BESIDE_PANEL : undefined,

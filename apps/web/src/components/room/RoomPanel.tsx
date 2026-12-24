@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Switch } from "@/components/account/Switch";
 import { PlayerIcon } from "@/components/player/icons";
 import { formatTime } from "@/components/player/progress";
+import { useSpokenName } from "@/components/player/useSpokenName";
 import { Avatar as UserAvatar } from "@/components/ui/Avatar";
 import type { AvatarInfo } from "@/lib/avatar";
 
@@ -83,6 +84,7 @@ function Chat({
   onReact,
 }: Pick<Props, "meId" | "messages" | "onSay" | "onReact">) {
   const t = useTranslations("room");
+  const spokenName = useSpokenName();
   const [text, setText] = useState("");
   const log = useRef<HTMLOListElement>(null);
   const pinned = useRef(true);
@@ -125,6 +127,7 @@ function Chat({
                 : t(`events.${m.kind}`, {
                     name: m.name,
                     time: "position" in m ? formatTime(m.position) : "",
+                    language: "spoken" in m ? spokenName(m.spoken) : "",
                   })}
             </li>
           ) : (

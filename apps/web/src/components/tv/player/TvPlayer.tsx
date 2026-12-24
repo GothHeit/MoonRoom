@@ -17,9 +17,12 @@ import { useProgressSaver } from "@/components/player/useProgressSaver";
 import { useSkips } from "@/components/player/useSkips";
 import { useLanguageSwitch } from "@/components/player/useLanguageSwitch";
 import { warmLanguages } from "@/components/player/useLanguages";
+import { useSpokenName } from "@/components/player/useSpokenName";
 import { useSubtitles } from "@/components/player/useSubtitles";
 import { togglePlayback } from "@/components/player/useVideoControls";
 import { useFollowFallback } from "@/components/room/useFollowFallback";
+import { useRoomLanguage } from "@/components/room/useRoomLanguage";
+import { audioToKeep } from "@/components/room/useRoomTracks";
 import { useRoomSync, type RoomBinding } from "@/components/room/useRoomSync";
 import { useRouter } from "@/i18n/navigation";
 import { api } from "@/lib/api";
@@ -84,6 +87,7 @@ export function TvPlayer(props: Props) {
   const { source, animeId, episode, title, episodes, thumbnails, poster, lang, startAt, subtitleLang, showSkips, room } = props;
   const t = useTranslations("player");
   const tv = useTranslations("tv.player");
+  const spoken = useSpokenName();
   const locale = useLocale();
   const router = useRouter();
   const video = useRef<HTMLVideoElement>(null);
@@ -154,16 +158,6 @@ export function TvPlayer(props: Props) {
   const playingName = streamLabel(names, playingFrom);
   // In a room only the host moves everyone to another stream.
   const canSwitchStream = !room || room.switchStream !== undefined;
-  // The room's stream couldn't play for the host: the room moves to the one that did.
-  const following = useFollowFallback({
-    room,
-    animeId,
-    episode,
-    asked: { source, lang },
-    playing: playingFrom,
-    ready: url !== null,
-    automatic,
-  });
   const audioNames = hls.audioTracks.map((a) => ({ ...a, label: languageName(a.lang, locale) ?? a.label }));
   const titleHref = tvHref(`/anime/${animeId}`);
 
@@ -173,9 +167,10 @@ export function TvPlayer(props: Props) {
   useEffect(() => {
     if (nearEnd && next !== undefined) {
       warmPlayback(nextSource, animeId, next, nextLang);
-      if (!room) warmLanguages(animeId, next);
+      // A room's guests have no Language menu to fill.
+      if (canSwitchStream) warmLanguages(animeId, next);
     }
-  }, [nearEnd, nextSource, animeId, next, nextLang, room]);
+  }, [nearEnd, nextSource, animeId, next, nextLang, canSwitchStream]);
   const { save, onTime } = useProgressSaver(video, animeId, episode);
 
   // Wide art and the next episode's still and title for the end screen, asked for near the end.
@@ -273,16 +268,18 @@ export function TvPlayer(props: Props) {
 
   const closePanel = useCallback(() => setPanel(null), []);
 
-  // The Language menu. A room keeps its source menu: there the host's pick has to move everyone.
+  // The Language menu. In a room only the host has it, and a pick moves everyone.
+  const now = { audioTracks: hls.audioTracks, audioTrack: hls.audioTrack, subtitles: tracks, subtitle: selected, source: answered, lang: answeredLang };
   const language = useLanguageSwitch({
     animeId,
     episode,
-    enabled: (askStreams || panel !== null || error !== null) && !room,
+    enabled: (askStreams || panel !== null || error !== null) && canSwitchStream,
     loaded: url !== null,
-    now: { audioTracks: hls.audioTracks, audioTrack: hls.audioTrack, subtitles: tracks, subtitle: selected, source: answered, lang: answeredLang },
+    now,
+    pickForRoom: room?.pickLanguage,
     heights: hls.qualities.map((q) => q.height),
     chooseAudio: (id) => chooseAudio(id),
-    chooseSubtitle: subtitles.chooseTrack,
+    chooseSubtitle,
     showSubtitle: subtitles.showTrack,
     position: () => video.current?.currentTime ?? current,
     reload: (href) => router.replace(tvHref(href)),
@@ -292,6 +289,31 @@ export function TvPlayer(props: Props) {
       retry();
     },
     onPicked: () => setPanel(null),
+  });
+  const roomLanguage = useRoomLanguage({
+    room,
+    asked: { source, lang },
+    // `askStreams` is set by the metadata, when the stream's own tracks are in.
+    loaded: url !== null && askStreams,
+    now,
+    choices: language.choices,
+    failed: language.failed,
+    chooseAudio: hls.chooseAudio,
+    showSubtitle: subtitles.showTrack,
+    startOn: subtitles.startOn,
+    retry,
+  });
+  // The room's stream couldn't play for the host, or lacks the room's language: the room moves on.
+  const following = useFollowFallback({
+    room,
+    animeId,
+    episode,
+    asked: { source, lang },
+    playing: playingFrom,
+    ready: url !== null,
+    failed: error !== null,
+    automatic,
+    language: roomLanguage,
   });
 
   function switchStream(to: StreamChoice) {
@@ -314,6 +336,14 @@ export function TvPlayer(props: Props) {
     hls.chooseAudio(id);
     const found = hls.audioTracks.find((a) => a.id === id)?.lang;
     if (found) void api.PUT("/watch/preferences", { body: { audio_lang: found } }).catch(() => undefined);
+    const audio = audioToKeep(found);
+    if (audio) room?.keepOwnTracks({ audio });
+  }
+
+  function chooseSubtitle(index: number) {
+    subtitles.chooseTrack(index);
+    const code = index < 0 ? "off" : tracks[index]?.lang;
+    if (code && code !== "und") room?.keepOwnTracks({ subs: code });
   }
 
   const shown = active || !playing || ended || panel !== null || seek.target !== null || error !== null;
@@ -440,8 +470,8 @@ export function TvPlayer(props: Props) {
       {
         title: tv("subtitleLanguage"),
         options: [
-          { key: "sub-off", label: t("subtitlesOff"), selected: selected < 0, onPick: () => subtitles.chooseTrack(-1) },
-          ...subtitleNames.map((name, i) => ({ key: `sub-${i}`, label: name, selected: selected === i, onPick: () => subtitles.chooseTrack(i) })),
+          { key: "sub-off", label: t("subtitlesOff"), selected: selected < 0, onPick: () => chooseSubtitle(-1) },
+          ...subtitleNames.map((name, i) => ({ key: `sub-${i}`, label: name, selected: selected === i, onPick: () => chooseSubtitle(i) })),
         ],
       },
       {
@@ -566,7 +596,7 @@ export function TvPlayer(props: Props) {
         selected={selected}
         tracksKey={tracks.map((track) => track.url).join()}
         style={style}
-        controlsShown={shown && mode === "controls"}
+        controlsShown={shown && (mode === "controls" || mode === "panel")}
         controlsHeight={CONTROLS_HEIGHT}
       />
 
@@ -632,6 +662,11 @@ export function TvPlayer(props: Props) {
               {t("roomOtherSource", { room: otherSource })}
             </p>
           )}
+          {!otherSource && roomLanguage.unavailable && canSwitchStream && room?.language && (
+            <p role="status" className="absolute left-[var(--tv-x)] top-[9.5rem] max-w-[60rem] text-[1.375rem] text-soft">
+              {t("roomLanguageMissing", { language: spoken(room.language) })}
+            </p>
+          )}
           <div className={`absolute inset-x-[var(--tv-x)] bottom-20 ${shown ? "pointer-events-auto" : ""}`}>
             <TvSeekBar current={current} duration={duration} target={seek.target} onNudge={seek.nudge} onEnter={togglePlay} />
             <div className="mt-4 flex items-center gap-6">
@@ -668,7 +703,7 @@ export function TvPlayer(props: Props) {
         </div>
       )}
 
-      {panel && !error && <TvPlayerMenu title={panelTitle[panel]} sections={sections[panel]} empty={tv("nothingElse")} />}
+      {panel && !error && <TvPlayerMenu title={panelTitle[panel]} sections={sections[panel]} empty={tv("nothingElse")} note={room && canSwitchStream && (panel === "language" || panel === "source") ? t("roomForEveryone") : undefined} />}
     </div>
   );
 }

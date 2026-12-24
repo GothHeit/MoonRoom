@@ -64,6 +64,20 @@ class Member:
     queues: set[asyncio.Queue[Event | None]] = field(default_factory=set)
 
 
+@dataclass(frozen=True)
+class RoomLanguage:
+    """The language the host picked for everyone."""
+
+    # "pt" or "en", "sub" or "dub".
+    language: str
+    kind: str
+    # Goes up with every pick, so a viewer can tell a new one from the one they already follow.
+    version: int
+
+    def as_dict(self) -> dict:
+        return {"language": self.language, "kind": self.kind, "version": self.version}
+
+
 @dataclass
 class Room:
     code: str
@@ -73,6 +87,9 @@ class Room:
     title: str
     episode: int
     lang: str
+    # What everyone hears and reads, once the host picks it from the Language menu. None leaves
+    # each viewer on their own saved audio and subtitles.
+    language: RoomLanguage | None = None
     locked: bool = False
     # Listed on friends' home pages, so they can join without a code.
     open: bool = False
@@ -144,6 +161,7 @@ class Room:
             "title": self.title,
             "episode": self.episode,
             "lang": self.lang,
+            "language": self.language.as_dict() if self.language else None,
             "locked": self.locked,
             "open": self.open,
             "members": [
@@ -276,12 +294,26 @@ class Room:
         self.open = value
         self._state()
 
-    def set_stream(self, user_id: uuid.UUID, source: str, lang: str) -> None:
-        """The host plays the same episode from another source or in sub/dub. Everyone reloads
-        and picks up where the room is, so nobody waits on anyone else's old stream."""
+    def set_stream(
+        self,
+        user_id: uuid.UUID,
+        source: str,
+        lang: str,
+        language: tuple[str, str] | None = None,
+    ) -> None:
+        """The host plays the same episode from another source, in sub/dub or in another
+        `language` (as language and kind). Everyone reloads and picks up where the room is, so
+        nobody waits on anyone else's old stream. When the stream already carries the language,
+        the viewers only change tracks and playback goes on untouched. A source picked without a
+        language gives each viewer their own saved tracks back."""
         if user_id != self.host_id:
             raise ApiError(403, "host_only", "Only the host can do this")
-        if (source, lang) == (self.source, self.lang):
+        moved = (source, lang) != (self.source, self.lang)
+        if not moved and language is None and self.language is None:
+            return
+        self._set_language(language, moved)
+        if not moved:
+            self._state()
             return
         self.buffering.clear()
         self.held = False
@@ -292,6 +324,18 @@ class Room:
         self.source = source
         self.lang = lang
         self._state()
+
+    def _set_language(self, language: tuple[str, str] | None, moved: bool) -> None:
+        if language is None:
+            self.language = None
+            return
+        now = self.language
+        if moved and now is not None and (now.language, now.kind) == language:
+            # The same language from a stream that plays it: not a new pick, so a viewer who
+            # chose their own subtitles since keeps them.
+            return
+        # The snapshot this goes out with: always higher than any earlier pick's.
+        self.language = RoomLanguage(*language, version=self.revision + 1)
 
     def set_buffering(self, user_id: uuid.UUID, buffering: bool) -> None:
         self._require_member(user_id)
@@ -470,6 +514,7 @@ class Room:
             "title": self.title,
             "episode": self.episode,
             "lang": self.lang,
+            "language": self.language.as_dict() if self.language else None,
             "locked": self.locked,
             "open": self.open,
             "playing": self.playing,
@@ -499,6 +544,7 @@ class Room:
             title=data["title"],
             episode=int(data["episode"]),
             lang=data["lang"],
+            language=RoomLanguage(**data["language"]) if data.get("language") else None,
             locked=bool(data["locked"]),
             open=bool(data.get("open", False)),
             playing=bool(data["playing"]),

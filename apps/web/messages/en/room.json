@@ -80,6 +80,7 @@
       "played": "{name} played",
       "paused": "{name} paused at {time}",
       "jumped": "{name} jumped to {time}",
+      "language": "{name} switched to {language}",
       "episode": "Episode {episode} is starting"
     },
     "countdown": "Starting for everyone",

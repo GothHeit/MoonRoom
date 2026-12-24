@@ -33,7 +33,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 
 const ZOKO: Asked = { source: "zoko", lang: "sub", subs: null };
 
-function setup(reload = vi.fn(), { asked = ZOKO, restart = vi.fn() }: { asked?: Asked; restart?: () => void } = {}) {
+function setup(reload = vi.fn(), { asked = ZOKO, restart = vi.fn(), pickForRoom }: Partial<Pick<Parameters<typeof useLanguageSwitch>[0], "asked" | "restart" | "pickForRoom">> = {}) {
   const hook = renderHook(
     () =>
       useLanguageSwitch({
@@ -50,6 +50,7 @@ function setup(reload = vi.fn(), { asked = ZOKO, restart = vi.fn() }: { asked?: 
         reload,
         asked,
         restart,
+        pickForRoom,
         onPicked: vi.fn(),
       }),
     { wrapper },
@@ -127,6 +128,22 @@ describe("useLanguageSwitch", () => {
     await act(async () => result.current.rows()[0].onPick());
     expect(restart).toHaveBeenCalledWith("pt-BR");
     expect(reload).not.toHaveBeenCalled();
+    expect(result.current.notice).toBeNull();
+  });
+
+  it("hands a host's pick to the room once its stream is up, saving nothing as theirs", async () => {
+    post.mockResolvedValue({ data: { source: "animesdigital", lang: "sub" } });
+    const reload = vi.fn();
+    const pickForRoom = vi.fn().mockResolvedValue(undefined);
+    const { result } = setup(reload, { pickForRoom });
+    await waitFor(() => expect(result.current.offered).toBe(true));
+    await act(async () => result.current.rows()[0].onPick());
+    expect(pickForRoom).toHaveBeenCalledWith({ source: "animesdigital", lang: "sub" }, expect.objectContaining({ language: "pt", kind: "sub" }));
+    // What the loaded stream carries needs no other stream.
+    post.mockClear();
+    await act(async () => result.current.rows()[2].onPick());
+    expect(pickForRoom).toHaveBeenLastCalledWith({ source: "zoko", lang: "sub" }, expect.objectContaining({ language: "en", kind: "sub" }));
+    expect([post, reload, put, patch].map((fn) => fn.mock.calls.length)).toEqual([0, 0, 0, 0]);
     expect(result.current.notice).toBeNull();
   });
 

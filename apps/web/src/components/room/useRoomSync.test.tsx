@@ -31,6 +31,8 @@ function setup(video: VideoState, clockReady = true, offset: number | null = nul
     send,
     setBuffering: vi.fn(),
     pickEpisode: vi.fn(),
+    language: null,
+    keepOwnTracks: vi.fn(),
     onLocked: vi.fn(),
     topBar: null,
     overlay: null,

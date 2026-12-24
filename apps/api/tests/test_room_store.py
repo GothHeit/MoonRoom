@@ -101,6 +101,15 @@ async def test_a_room_keeps_playing_through_the_time_the_server_was_away():
     assert abs(back.now_position() - (room.now_position() + 8)) < 0.05
 
 
+async def test_the_language_the_host_picked_outlives_a_restart():
+    _, room, host = playing_room()
+    # Saved by a version without languages.
+    assert Room.load({k: v for k, v in room.dump().items() if k != "language"}).language is None
+    room.set_stream(host, "zoko", "sub", ("pt", "sub"))
+    back = Room.load(json.loads(json.dumps(room.dump())))
+    assert back.language is not None and back.language == room.language
+
+
 async def test_a_scheduled_start_is_still_scheduled_after_a_restart():
     rooms = Rooms()
     host = uuid.uuid4()

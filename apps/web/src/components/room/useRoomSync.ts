@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { StreamChoice } from "@/lib/watch-target";
+import type { StartTracks, StreamChoice } from "@/lib/watch-target";
 
+import type { RoomLanguage, RoomState } from "./useRoom";
 import { APPLY_WINDOW_MS, commandFor, correction, nextTrim, type LocalEvent, type Playback, type VideoState } from "./sync";
 
 export type RoomBinding = {
@@ -19,8 +20,16 @@ export type RoomBinding = {
   setBuffering: (buffering: boolean) => unknown;
   /** The viewer asked for another episode: a vote, or an order when they host. */
   pickEpisode: (episode: number) => unknown;
-  /** Moves everyone to another source or between sub and dub. Only set for the host. */
-  switchStream?: (to: StreamChoice) => unknown;
+  /** Moves everyone to another source or between sub and dub, keeping them on a language when one
+   * is given. Only set for the host. */
+  switchStream?: (to: StreamChoice, language?: RoomLanguage) => unknown;
+  /** Puts everyone on a choice of the Language menu, from the stream that plays it. Resolves once
+   * the room has answered. Only set for the host. */
+  pickLanguage?: (to: StreamChoice, language: RoomLanguage) => Promise<unknown>;
+  /** What the host picked for everyone; null leaves each viewer on their own tracks. */
+  language: RoomState["language"];
+  /** Remembers tracks this viewer picked for themselves, for the room's next episodes. */
+  keepOwnTracks: (tracks: StartTracks) => void;
   /** Called when a locked viewer tries to control the video. */
   onLocked: () => void;
   /** The group check: reports this viewer's position and moves their clock toward the others. */

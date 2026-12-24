@@ -3,9 +3,12 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
+import { PlayerIcon } from "@/components/player/icons";
+import { useSpokenName } from "@/components/player/useSpokenName";
+
 import { Avatar } from "./RoomPanel";
 import type { Playback } from "./sync";
-import type { ChatMessage, Floating } from "./useRoom";
+import type { ChatMessage, Floating, LanguageSwitch } from "./useRoom";
 
 /** A scheduled start further out than this gets a countdown; play and seek leads are shorter. */
 const COUNTDOWN_FROM_MS = 1500;
@@ -18,14 +21,17 @@ type Props = {
   reactions: Floating[];
   reconnecting: boolean;
   waitingFor: string[];
+  /** The host just changed the language: why the video and its tracks change by themselves. */
+  switched?: LanguageSwitch | null;
 };
 
 /** What the room shows over the video: who it waits for, the countdown, new messages and reactions. */
-export function RoomOverlay({ playback, serverNow, toasts, reactions, reconnecting, waitingFor }: Props) {
+export function RoomOverlay({ playback, serverNow, toasts, reactions, reconnecting, waitingFor, switched = null }: Props) {
   const t = useTranslations("room");
+  const spokenName = useSpokenName();
   return (
     <>
-      {(reconnecting || waitingFor.length > 0) && (
+      {(reconnecting || waitingFor.length > 0 || switched) && (
         <div className="pointer-events-none absolute inset-x-4 top-20 z-10 flex flex-col items-center gap-2">
           {reconnecting && (
             <p role="status" className="flex items-center gap-2.5 rounded-full border border-line-strong bg-surface px-4 py-2 text-sm">
@@ -36,6 +42,12 @@ export function RoomOverlay({ playback, serverNow, toasts, reactions, reconnecti
           {waitingFor.length > 0 && (
             <p role="status" className="rounded-full border border-line-strong bg-surface px-4 py-2 text-sm">
               {t("waitingFor", { names: waitingFor.join(", ") })}
+            </p>
+          )}
+          {switched && (
+            <p role="status" className="flex items-center gap-2.5 rounded-2xl border border-line-strong bg-surface px-4 py-2 text-sm">
+              <PlayerIcon name="language" />
+              <span className="min-w-0 text-balance">{t("events.language", { name: switched.name, language: spokenName(switched.spoken) })}</span>
             </p>
           )}
         </div>

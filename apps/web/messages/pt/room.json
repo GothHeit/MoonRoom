@@ -80,6 +80,7 @@
       "played": "{name} deu play",
       "paused": "{name} pausou em {time}",
       "jumped": "{name} pulou para {time}",
+      "language": "{name} mudou para {language}",
       "episode": "O episódio {episode} vai começar"
     },
     "countdown": "Começando para todos",

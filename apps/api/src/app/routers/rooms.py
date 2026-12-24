@@ -64,6 +64,18 @@ class RoomPlaybackOut(BaseModel):
     by: str | None = None
 
 
+class RoomLanguageIn(BaseModel):
+    """A choice of the Language menu (see /watch/languages)."""
+
+    language: Literal["pt", "en"]
+    kind: Literal["sub", "dub"]
+
+
+class RoomLanguageOut(RoomLanguageIn):
+    # Higher with every pick; the same while the room only changes streams to keep the language.
+    version: int
+
+
 class RoomOut(BaseModel):
     code: str
     host_id: str
@@ -72,6 +84,8 @@ class RoomOut(BaseModel):
     title: str
     episode: int
     lang: Literal["sub", "dub"]
+    # What the host picked for everyone; null leaves each viewer on their own saved tracks.
+    language: RoomLanguageOut | None
     locked: bool
     open: bool
     members: list[MemberOut]
@@ -151,6 +165,8 @@ class LockIn(BaseModel):
 class StreamIn(BaseModel):
     source: str = Field(min_length=1, max_length=40)
     lang: Literal["sub", "dub"]
+    # The language to put everyone on; left out, each viewer's own saved tracks apply.
+    language: RoomLanguageIn | None = None
 
 
 def _room(request: Request, code: str) -> Room:
@@ -292,11 +308,12 @@ async def withdraw_vote(code: str, request: Request, user: CurrentUser):
 
 @router.put("/{code}/stream", status_code=204)
 async def switch_stream(code: str, body: StreamIn, request: Request, user: CurrentUser):
-    """The host switches everyone to another source, or between sub and dub."""
+    """The host switches everyone to another source or language, or between sub and dub."""
     room = _room(request, code)
     if body.source not in request.app.state.sources:
         raise ApiError(404, "source_not_found", f"Video source '{body.source}' is not enabled")
-    room.set_stream(user.id, body.source, body.lang)
+    picked = (body.language.language, body.language.kind) if body.language else None
+    room.set_stream(user.id, body.source, body.lang, picked)
 
 
 @router.put("/{code}/open", status_code=204)

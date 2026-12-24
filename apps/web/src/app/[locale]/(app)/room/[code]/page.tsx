@@ -5,6 +5,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { styleOf } from "@/components/player/subtitleStyle";
 import { RoomClient } from "@/components/room/RoomClient";
 import { RoomEnded } from "@/components/room/RoomEnded";
+import { roomListing } from "@/lib/room-listing";
 import { titled } from "@/lib/page-title";
 import { serverApi, unwrap } from "@/lib/server-api";
 
@@ -30,11 +31,12 @@ export default async function RoomPage({ params, searchParams }: PageProps<"/[lo
   if (response.status === 409) return <RoomEnded reason="room_full" />;
   if (!room) notFound();
 
+  const listing = roomListing(room);
   const [episodes, preferences] = await Promise.all([
     // Without the list the episode picker stays hidden; the player reports real errors itself.
     api
       .GET("/watch/{source}/{anime_id}/episodes", {
-        params: { path: { source: room.source, anime_id: room.anime_id }, query: { lang: room.lang } },
+        params: { path: { source: listing.source, anime_id: room.anime_id }, query: { lang: listing.lang } },
       })
       .catch(() => undefined),
     api.GET("/watch/preferences").catch(() => undefined),

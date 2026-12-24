@@ -1,7 +1,7 @@
 "use client";
 
 import { errorCode } from "@app/api-client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api";
 
@@ -47,21 +47,30 @@ export type Playback = {
  * source that actually answered (a fallback when the requested one failed), subtitle tracks,
  * fonts, the source's own skips and its default audio. All of it is one value, set at once, so
  * no render ever sees a new stream with the previous one's tracks. `retry` asks again.
+ *
+ * `audio` is only read when asking: a new value (the room's language changed) doesn't reload a
+ * stream that is already playing.
  */
 export function usePlayback(source: string, animeId: number, episode: number, lang: Lang, audio?: string) {
   const [attempt, setAttempt] = useState(0);
   const [playback, setPlayback] = useState<Playback | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const wantedAudio = useRef(audio);
+  useEffect(() => {
+    wantedAudio.current = audio;
+  });
+
   useEffect(() => {
     let cancelled = false;
+    const startAudio = wantedAudio.current;
     api
       .POST("/watch/{source}/{anime_id}/episodes/{episode}/play", {
         // A retry follows a failure, which a recently checked copy of the stream may have
         // caused: have the API check it again, and fall back to another source if it is gone.
         params: {
           path: { source, anime_id: animeId, episode },
-          query: { lang, ...(attempt > 0 ? { fresh: true } : {}), ...(audio ? { audio } : {}) },
+          query: { lang, ...(attempt > 0 ? { fresh: true } : {}), ...(startAudio ? { audio: startAudio } : {}) },
         },
       })
       .then(({ data, error: body }) => {
@@ -84,7 +93,7 @@ export function usePlayback(source: string, animeId: number, episode: number, la
     return () => {
       cancelled = true;
     };
-  }, [source, animeId, episode, lang, audio, attempt]);
+  }, [source, animeId, episode, lang, attempt]);
 
   const retry = useCallback(() => {
     setError(null);

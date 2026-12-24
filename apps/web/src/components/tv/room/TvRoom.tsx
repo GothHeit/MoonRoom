@@ -7,6 +7,9 @@ import { PlayerIcon } from "@/components/player/icons";
 import type { SubtitleStyle } from "@/components/player/subtitleStyle";
 import { votesNeeded } from "@/components/room/sync";
 import { useRoom, type RoomState } from "@/components/room/useRoom";
+import { useRoomEpisodes } from "@/components/room/useRoomEpisodes";
+import { useRoomTracks } from "@/components/room/useRoomTracks";
+import { useSpokenName } from "@/components/player/useSpokenName";
 import type { Lang } from "@/lib/watch-target";
 
 import { TvPlayer } from "../player/TvPlayer";
@@ -33,8 +36,9 @@ type Props = {
  * plays, pauses and seeks for the whole room (unless the host locked it); friends' messages and
  * reactions show over the picture. Writing in the chat stays on the phone.
  */
-export function TvRoom({ initial, meId, episodes, thumbnails, poster, subtitleLang, subtitleStyle, showSkips }: Props) {
+export function TvRoom({ initial, meId, episodes: listed, thumbnails: stills, poster, subtitleLang, subtitleStyle, showSkips }: Props) {
   const t = useTranslations("room");
+  const spokenName = useSpokenName();
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const say = useCallback((text: string) => {
@@ -44,10 +48,13 @@ export function TvRoom({ initial, meId, episodes, thumbnails, poster, subtitleLa
   }, []);
   useEffect(() => () => clearTimeout(noticeTimer.current), []);
 
-  const { room, playback, serverNow, clockReady, clock, status, reconnecting, reactions, toasts, send, setBuffering, reportPosition, voteEpisode, switchStream } = useRoom(
+  const { room, playback, serverNow, clockReady, clock, status, reconnecting, reactions, toasts, switched, send, setBuffering, reportPosition, voteEpisode, switchStream } = useRoom(
     initial,
     (code) => say(t(`actionErrors.${ACTION_ERRORS.includes(code) ? code : "unknown"}`)),
   );
+
+  const { episodes, thumbnails } = useRoomEpisodes(room, { episodes: listed, thumbnails: stills });
+  const tracks = useRoomTracks(room.language, subtitleLang);
 
   if (typeof status === "object") return <TvRoomEnded reason={status.closed} />;
 
@@ -62,6 +69,7 @@ export function TvRoom({ initial, meId, episodes, thumbnails, poster, subtitleLa
   const notes = [
     ...(leading ? [t("votes", { episode: leading[0], count: leading[1], needed: votesNeeded(room.members.length) })] : []),
     ...(notice ? [notice] : []),
+    ...(switched && !host ? [t("events.language", { name: switched.name, language: spokenName(switched.spoken) })] : []),
   ];
 
   const topBar = (
@@ -84,7 +92,8 @@ export function TvRoom({ initial, meId, episodes, thumbnails, poster, subtitleLa
       poster={poster}
       lang={room.lang as Lang}
       startAt={0}
-      subtitleLang={subtitleLang}
+      audio={tracks.audio}
+      subtitleLang={tracks.subtitleLang}
       subtitleStyle={subtitleStyle}
       showSkips={showSkips}
       room={{
@@ -102,6 +111,14 @@ export function TvRoom({ initial, meId, episodes, thumbnails, poster, subtitleLa
         },
         pickEpisode: (episode) => void voteEpisode(episode),
         switchStream: host ? switchStream : undefined,
+        pickLanguage: host
+          ? (to, language) => {
+              tracks.forgetOwn();
+              return switchStream(to, language);
+            }
+          : undefined,
+        language: room.language ?? null,
+        keepOwnTracks: tracks.keepOwn,
         onLocked: () => say(t("locked")),
         topBar,
         overlay: (

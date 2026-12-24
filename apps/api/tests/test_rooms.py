@@ -193,6 +193,45 @@ async def test_the_host_switches_the_stream_for_everyone_at_the_same_spot():
     assert drain(q) == []
 
 
+async def test_a_language_the_stream_already_carries_changes_no_playback():
+    room, host = new_room()
+    room.join(host, "kafka")
+    q = room.join(uuid.uuid4(), "friend")
+    room.control(host, "play", 300)
+    drain(q)
+    version = room.version
+
+    room.set_stream(host, room.source, room.lang, ("pt", "sub"))
+    [(kind, state)] = drain(q)
+    assert kind == "state"
+    assert (state["language"]["language"], state["language"]["kind"]) == ("pt", "sub")
+    assert state["playback"]["version"] == version
+    first = state["language"]["version"]
+
+    # Picked again (their subtitles were found meanwhile, say): news to everyone.
+    room.set_stream(host, room.source, room.lang, ("pt", "sub"))
+    assert drain(q)[-1][1]["language"]["version"] > first
+
+
+async def test_a_language_lasts_across_streams_and_episodes_until_a_source_is_picked():
+    room, host = new_room()
+    room.join(host, "kafka")
+    room.set_stream(host, "kaa", "dub", ("pt", "dub"))
+    picked = room.language
+    assert picked is not None and (room.source, room.lang) == ("kaa", "dub")
+
+    room.vote_episode(host, 2)
+    assert room.language == picked
+    # Another stream found for the same language is not a new pick.
+    room.set_stream(host, "zoko", "dub", ("pt", "dub"))
+    assert room.language == picked
+
+    room.set_stream(host, "zoko", "sub")
+    assert room.language is None
+    room.set_stream(host, "zoko", "sub", ("pt", "dub"))
+    assert room.language is not None and room.language.version > picked.version
+
+
 async def test_strangers_cannot_act():
     room, host = new_room()
     room.join(host, "kafka")
@@ -307,6 +346,14 @@ async def test_the_api_creates_and_runs_a_room(client, session):
     switched = await client.put(f"/watch/rooms/{code}/stream", json=stream, headers=host_headers)
     assert switched.status_code == 204
     assert app.state.rooms.get(code).lang == "dub"
+    assert app.state.rooms.get(code).language is None
+    language = {"language": "en", "kind": "dub"}
+    spoken = await client.put(
+        f"/watch/rooms/{code}/stream", json=stream | {"language": language}, headers=host_headers
+    )
+    assert spoken.status_code == 204
+    seen = await client.get(f"/watch/rooms/{code}", headers=guest_headers)
+    assert seen.json()["language"] | {"version": 0} == language | {"version": 0}
     off = await client.put(
         f"/watch/rooms/{code}/stream", json={"source": "nope", "lang": "sub"}, headers=host_headers
     )

@@ -26,7 +26,12 @@ export default defineConfig({
   testDir: "e2e-rooms",
   globalSetup: "./e2e-rooms/global-setup.ts",
   timeout: 60_000,
-  use: { baseURL: `http://localhost:${PORT}` },
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    // As in playwright.config.ts: Chromium blocks autoplay with sound on a page nobody has clicked
+    // yet. The clip here is silent, so this only matters once a test plays one with sound.
+    launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] },
+  },
   webServer: [
     {
       command: "node e2e-rooms/fake-mal.mjs",

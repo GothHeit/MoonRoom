@@ -5,6 +5,7 @@ import { artUrl } from "@/lib/catalog";
 import { styleOf } from "@/components/player/subtitleStyle";
 import { TvRoom } from "@/components/tv/room/TvRoom";
 import { TvRoomEnded } from "@/components/tv/room/TvRoomEnded";
+import { roomListing } from "@/lib/room-listing";
 import { titled } from "@/lib/page-title";
 import { serverApi, unwrap } from "@/lib/server-api";
 
@@ -30,11 +31,12 @@ export default async function TvRoomPage({ params }: Params) {
   // A card on Home can be a little old: the room may have ended since.
   if (!room) return <TvRoomEnded reason="room_not_found" />;
 
+  const listing = roomListing(room);
   const [episodes, preferences, anime] = await Promise.all([
     // Without the list there is no next episode; the player reports real errors itself.
     api
       .GET("/watch/{source}/{anime_id}/episodes", {
-        params: { path: { source: room.source, anime_id: room.anime_id }, query: { lang: room.lang } },
+        params: { path: { source: listing.source, anime_id: room.anime_id }, query: { lang: listing.lang } },
       })
       .catch(() => undefined),
     api.GET("/watch/preferences").catch(() => undefined),

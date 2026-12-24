@@ -21,6 +21,8 @@ type Props = {
   volume: number;
   fullscreen: boolean;
   settingsOpen: boolean;
+  /** False when the settings would have no rows; the button stays out then. */
+  hasSettings?: boolean;
   hasNext: boolean;
   /** Upright, the picture is a short strip (a room with its chat open): no space for playback
    * buttons over it, so the bar keeps them even on touch screens. */
@@ -185,15 +187,17 @@ export function ControlBar(props: Props) {
             <PlayerIcon name="airplay" />
           </button>
         )}
-        <button
-          type="button"
-          onClick={props.onToggleSettings}
-          aria-label={t("settings.title")}
-          aria-expanded={settingsOpen}
-          className={iconButton}
-        >
-          <PlayerIcon name="settings" />
-        </button>
+        {props.hasSettings !== false && (
+          <button
+            type="button"
+            onClick={props.onToggleSettings}
+            aria-label={t("settings.title")}
+            aria-expanded={settingsOpen}
+            className={iconButton}
+          >
+            <PlayerIcon name="settings" />
+          </button>
+        )}
         {hasNext && (
           <button
             type="button"

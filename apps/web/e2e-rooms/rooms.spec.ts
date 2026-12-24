@@ -7,20 +7,41 @@ import { signIn } from "../e2e/helpers";
 
 const CLIP = readFileSync(join(__dirname, "../e2e/fixtures/clip.webm"));
 const SYNC_TOLERANCE = 1.6;
+// The subbed copy carries both languages; the dub is another stream.
+const SUBTITLES = [
+  { lang: "en", label: "English", url: "/watch/subs/en" },
+  { lang: "pt-BR", label: "Português", url: "/watch/subs/pt" },
+];
+const zoko = (lang: string) => ({ state: "ready", source: "zoko", lang, resolution: 1080, partial: false });
+const LANGUAGES = [
+  { language: "pt", kind: "sub", ...zoko("sub") },
+  { language: "pt", kind: "dub", ...zoko("dub") },
+  { language: "en", kind: "sub", ...zoko("sub") },
+  { language: "en", kind: "dub", state: "none", source: null, lang: null, resolution: null, partial: false },
+];
 
-/** `answers` says which stream plays for each one asked (by "source:lang"); unset plays the asked one. */
+/** `answers` says which stream plays for each one asked (by "source:lang", or "source:lang:episode"
+ * for one episode); unset plays the asked one. */
 async function stubVideo(page: Page, answers: Record<string, string> = {}) {
-  await page.route(/\/api\/proxy\/watch\/zoko\/\d+\/episodes(\?|$)/, (route) =>
+  await page.route(/\/api\/proxy\/watch\/(zoko|auto)\/\d+\/episodes(\?|$)/, (route) =>
     route.fulfill({ json: { source: "zoko", source_title: "Test", episodes: [1, 2, 3], thumbnails: {} } }),
   );
   await page.route(/\/api\/proxy\/watch\/\w+\/\d+\/episodes\/\d+\/play/, (route) => {
     const url = new URL(route.request().url());
-    const asked = `${url.pathname.split("/").at(-5)}:${url.searchParams.get("lang") ?? "sub"}`;
-    const [source, lang] = (answers[asked] ?? asked).split(":");
+    const parts = url.pathname.split("/");
+    const asked = `${parts.at(-5)}:${url.searchParams.get("lang") ?? "sub"}`;
+    const [source, lang] = (answers[`${asked}:${parts.at(-2)}`] ?? answers[asked] ?? asked).split(":");
     return route.fulfill({
-      json: { source, lang, kind: "mp4", resolution: null, url: "/watch/video?token=clip", subtitles: [], skips: [] },
+      json: { source, lang, kind: "mp4", resolution: null, url: "/watch/video?token=clip", subtitles: lang === "sub" ? SUBTITLES : [], skips: [] },
     });
   });
+  await page.route(/\/api\/proxy\/watch\/subs\/(\w+)/, (route) =>
+    route.fulfill({
+      contentType: "text/vtt",
+      body: `WEBVTT\n\n00:00.000 --> 00:40.000\n${route.request().url().endsWith("pt") ? "Boa noite" : "Good night"}\n`,
+    }),
+  );
+  await page.route(/\/api\/proxy\/watch\/languages\/\d+\/\d+/, (route) => route.fulfill({ json: LANGUAGES }));
   await page.route(/\/api\/proxy\/watch\/options\/\d+\/\d+/, (route) =>
     route.fulfill({ json: [{ source: "zoko", lang: "sub" }, { source: "zoko", lang: "dub" }] }),
   );
@@ -130,6 +151,43 @@ test("the host switches everyone to another source where the room is", async ({ 
   await expectInSync(host, guest);
 });
 
+test("the host's language moves everyone: at once on the same video, else to the stream that has it", async ({ browser }) => {
+  const { host, guest } = await pair(browser);
+  await seek(host, 15);
+  await expect.poll(() => time(guest)).toBeGreaterThan(14);
+  const plays: string[] = [];
+  guest.on("request", (r) => r.url().includes("/play?") && plays.push(new URL(r.url()).search));
+  const pick = async (name: RegExp, section: string) => {
+    await host.getByRole("button", { name: /^Language: / }).click();
+    await expect(host.getByText("Changes it for everyone in the room")).toBeVisible();
+    await host.getByRole("radiogroup", { name: section }).getByRole("radio", { name }).click();
+  };
+  // The guest has no Language menu; their own subtitles stay theirs to change.
+  await expect(guest.getByRole("button", { name: /^Language: / })).toHaveCount(0);
+
+  await pick(/^Subtitled/, "English");
+  for (const page of [host, guest]) await expect(page.getByText("Good night")).toBeVisible();
+  await pick(/^Subtitled/, "Portuguese");
+  for (const page of [host, guest]) await expect(page.getByText("Boa noite")).toBeVisible();
+  await expect(guest.getByText("alice switched to Portuguese · Subtitled").first()).toBeVisible();
+  expect(plays).toEqual([]);
+
+  await pick(/^Dubbed/, "Portuguese");
+  await expect.poll(() => plays).toEqual(["?lang=dub&audio=pt"]);
+  await expect(guest.getByText("alice switched to Portuguese · Dubbed").first()).toBeVisible();
+  await expect.poll(() => time(guest)).toBeGreaterThan(14);
+  await expectInSync(host, guest);
+
+  // Someone who joins now starts on it too, and so does the next episode.
+  const late = await viewer(browser, "erin");
+  const joined = late.waitForRequest(/\/play\?lang=dub&audio=pt/);
+  await enter(late, host.url().split("/").at(-1)!);
+  await joined;
+  const next = guest.waitForRequest(/\/episodes\/2\/play\?lang=dub&audio=pt/);
+  await host.getByRole("button", { name: "Next episode" }).click();
+  await next;
+});
+
 test("a stream that can't play for the host moves the room to the one that did", async ({ browser }) => {
   // The dub can't play here: the API answers with the sub instead.
   const host = await viewer(browser, "alice", { "zoko:dub": "zoko:sub" });
@@ -151,6 +209,29 @@ test("a stream that can't play for the host moves the room to the one that did",
   await expect(host.getByText(/The room plays/)).toHaveCount(0);
   await expect(guest.getByText(/The room plays/)).toHaveCount(0);
   await expectInSync(host, guest);
+});
+
+test("a language that won't play moves the room once, to what does, and stays there", async ({ browser }) => {
+  // The dub plays on this episode but not on the next one, where the sub answers instead.
+  const host = await viewer(browser, "alice", { "zoko:dub:2": "zoko:sub" });
+  const guest = await viewer(browser, "bob");
+  const code = await createRoom(host);
+  await enter(host, code);
+  await enter(guest, code);
+  await expect(host.getByRole("button", { name: /People, 2 watching/ })).toBeVisible();
+  await host.getByRole("button", { name: /^Language: / }).click();
+  const dubbed = guest.waitForRequest(/\/play\?lang=dub&audio=pt/);
+  await host.getByRole("radiogroup", { name: "Portuguese" }).getByRole("radio", { name: /^Dubbed/ }).click();
+  await dubbed;
+
+  const moves: string[] = [];
+  host.on("request", (r) => r.url().endsWith("/stream") && moves.push(r.postData() ?? ""));
+  const followed = guest.waitForRequest(/\/episodes\/2\/play\?lang=sub&audio=pt/);
+  await host.getByRole("button", { name: "Next episode" }).click();
+  await followed;
+  await expect(host.getByText(/couldn't play this episode, so the room moved everyone to/)).toBeVisible();
+  await host.waitForTimeout(3000);
+  expect(moves).toHaveLength(1);
 });
 
 test("a seek moves everyone, whoever makes it", async ({ browser }) => {

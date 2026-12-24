@@ -15,25 +15,27 @@ type Props = {
   controlsShown: boolean;
   /** Set when this viewer's video comes from another source than the room's. */
   otherSource?: { room: string; onMove?: () => void };
-  /** Set when the room just moved here because its stream couldn't play: what to tell the host. */
+  /** Something to tell the host once: why the room just moved here, or that this episode lacks the
+   * room's language. */
   moved?: string;
   /** Set to show the sync numbers (the room page opened with ?debug=sync). */
   debug?: { stats: RefObject<SyncStats>; offset: () => number; rtt: () => number | null };
 };
 
-/** How long the host is told why the room moved to another source. */
+/** How long the host is told. */
 const MOVED_MS = 10_000;
 
 /** What a room viewer may need to see over the video: a tap to start, a source mismatch, sync numbers. */
 export function RoomNotices({ blocked, onUnblock, controlsShown, otherSource, moved, debug }: Props) {
   const t = useTranslations("player");
   const [dismissed, setDismissed] = useState(false);
-  const [movedShown, setMovedShown] = useState(moved !== undefined);
+  // The text already told (or closed), so each one shows once even when it comes later.
+  const [told, setTold] = useState<string | null>(null);
   useEffect(() => {
-    if (!movedShown) return;
-    const id = setTimeout(() => setMovedShown(false), MOVED_MS);
+    if (!moved) return;
+    const id = setTimeout(() => setTold(moved), MOVED_MS);
     return () => clearTimeout(id);
-  }, [movedShown]);
+  }, [moved]);
   return (
     <>
       {blocked && (
@@ -50,7 +52,7 @@ export function RoomNotices({ blocked, onUnblock, controlsShown, otherSource, mo
           </div>
         </div>
       )}
-      {moved && movedShown && !otherSource && (
+      {moved && told !== moved && !otherSource && (
         // Says once why the source changed, then goes; it can be closed sooner.
         <div
           role="status"
@@ -59,7 +61,7 @@ export function RoomNotices({ blocked, onUnblock, controlsShown, otherSource, mo
           <p className="min-w-0 flex-1 text-soft">{moved}</p>
           <button
             type="button"
-            onClick={() => setMovedShown(false)}
+            onClick={() => setTold(moved)}
             aria-label={t("roomDismiss")}
             className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-line hover:text-fg"
           >

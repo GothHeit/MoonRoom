@@ -5,10 +5,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api";
 import { AUTO_SOURCE } from "@/lib/pick-stream";
-import { watchHref, type Lang, type StreamChoice } from "@/lib/watch-target";
+import { watchHref, type StreamChoice } from "@/lib/watch-target";
 
 import { instantMove, playingChoice, startWith, type LanguageChoice, type NowPlaying } from "./languageMenu";
 import { useLanguages } from "./useLanguages";
+import { useSpokenName } from "./useSpokenName";
 
 /** One choice of the Language menu, ready to show (web settings sheet and TV side panel). */
 export type LanguageRow = {
@@ -30,7 +31,7 @@ export type LanguageNotice = { text: string; busy: boolean };
 type Options = {
   animeId: number;
   episode: number;
-  /** Off in rooms, which keep their source menu, and until the stream is up. */
+  /** Off for a room's guests, whose host picks, and until the stream is up. */
   enabled: boolean;
   /** A stream is loaded (instant switches need its tracks). */
   loaded: boolean;
@@ -50,6 +51,9 @@ type Options = {
   reload: (href: string) => void;
   /** Asks for the stream again without changing the address, showing these subtitles. */
   restart: (subs: string) => void;
+  /** Set for a room's host: a pick goes to the room, which moves everyone (this player too),
+   * and isn't saved as the host's own preference. */
+  pickForRoom?: (to: StreamChoice, choice: Pick<LanguageChoice, "language" | "kind">) => Promise<unknown>;
   /** Called as a choice is picked: the menu closes. */
   onPicked: () => void;
 };
@@ -81,15 +85,14 @@ export function useLanguageSwitch(o: Options) {
     };
   }, []);
 
-  const spoken = (language: string, kind: Lang) =>
-    t("language.name", { language: t(`language.${language}`), kind: t(`language.${kind}`) });
+  const spoken = useSpokenName();
   // A source's short name ("Zoko"), from its labels ("Zoko · Subtitled").
   const sourceName = (name: string) => (t.has(`streams.${name}.sub`) ? t(`streams.${name}.sub`).split(" · ")[0] : name);
 
   const checking = languages.choices === null && !languages.failed;
   // The loaded tracks usually say what is playing before the check has answered.
   const playing = playingChoice(languages.choices ?? [], o.now);
-  const label = playing ? spoken(playing.language, playing.kind) : checking ? t("language.checking") : t("language.other");
+  const label = playing ? spoken(playing) : checking ? t("language.checking") : t("language.other");
   // Worth a button only when the check found something to switch to.
   const offered = o.enabled && languages.choices !== null && languages.choices.some((c) => c.state !== "none");
   const busy = notice?.busy === true;
@@ -135,6 +138,11 @@ export function useLanguageSwitch(o: Options) {
     o.onPicked();
     const instant = instantMove(choice, o.now);
     const start = startWith(choice);
+    if (instant && o.pickForRoom) {
+      // Same video for everyone: the tracks change here too once the room says so.
+      await o.pickForRoom({ source: o.now.source, lang: o.now.lang }, choice);
+      return;
+    }
     if (instant) {
       // Same video: only the tracks change. Picking audio saves it as the preference already.
       if (instant.audio !== undefined && instant.audio !== o.now.audioTrack) o.chooseAudio(instant.audio);
@@ -143,7 +151,7 @@ export function useLanguageSwitch(o: Options) {
       return;
     }
     if (!choice.source || !choice.lang) return;
-    const name = spoken(choice.language, choice.kind);
+    const name = spoken(choice);
     say({ text: t("language.switching", { language: name }), busy: true });
     // Resolve the new stream while this one keeps playing, so the reload finds it ready.
     const { data } = await api
@@ -154,6 +162,12 @@ export function useLanguageSwitch(o: Options) {
     // Another source answering means the picked one failed, and it may not have the language.
     if (!data || data.source !== choice.source) {
       if (!closed.current) say({ text: t("language.failed", { language: name }), busy: false });
+      return;
+    }
+    if (o.pickForRoom) {
+      if (closed.current) return;
+      await o.pickForRoom({ source: data.source, lang: data.lang }, choice);
+      if (!closed.current) say(null);
       return;
     }
     // Remembered like a track pick, and the title goes back to the automatic choice, which
@@ -180,5 +194,5 @@ export function useLanguageSwitch(o: Options) {
   // The menu is listed while the check runs and when it found something; otherwise the source
   // menu is all there is.
   const listed = o.enabled && (offered || checking);
-  return { offered, listed, label, rows, notice };
+  return { offered, listed, label, rows, notice, choices: languages.choices, failed: languages.failed };
 }

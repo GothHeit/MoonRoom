@@ -2303,7 +2303,7 @@ export interface paths {
         get?: never;
         /**
          * Switch Stream
-         * @description The host switches everyone to another source, or between sub and dub.
+         * @description The host switches everyone to another source or language, or between sub and dub.
          */
         put: operations["switch_stream_watch_rooms__code__stream_put"];
         post?: never;
@@ -4066,6 +4066,37 @@ export interface components {
              */
             user_id: string;
         };
+        /**
+         * RoomLanguageIn
+         * @description A choice of the Language menu (see /watch/languages).
+         */
+        RoomLanguageIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sub" | "dub";
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "pt" | "en";
+        };
+        /** RoomLanguageOut */
+        RoomLanguageOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sub" | "dub";
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "pt" | "en";
+            /** Version */
+            version: number;
+        };
         /** RoomOut */
         RoomOut: {
             /** Anime Id */
@@ -4083,6 +4114,7 @@ export interface components {
              * @enum {string}
              */
             lang: "sub" | "dub";
+            language: components["schemas"]["RoomLanguageOut"] | null;
             /** Locked */
             locked: boolean;
             /** Members */
@@ -4247,6 +4279,7 @@ export interface components {
              * @enum {string}
              */
             lang: "sub" | "dub";
+            language?: components["schemas"]["RoomLanguageIn"] | null;
             /** Source */
             source: string;
         };

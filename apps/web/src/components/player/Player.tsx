@@ -15,6 +15,8 @@ import { CommentsPanel } from "@/components/comments/CommentsPanel";
 import { usePartSummary } from "@/components/comments/usePartSummary";
 import { RoomNotices } from "@/components/room/RoomNotices";
 import { recentFollow, useFollowFallback } from "@/components/room/useFollowFallback";
+import { useRoomLanguage } from "@/components/room/useRoomLanguage";
+import { audioToKeep } from "@/components/room/useRoomTracks";
 import { useRoomSync, type RoomBinding } from "@/components/room/useRoomSync";
 
 import { useAutoNext } from "./autoNext";
@@ -39,6 +41,7 @@ import { usePlayerKeys } from "./usePlayerKeys";
 import { useDroppedPrompt } from "./useDroppedPrompt";
 import { useProgressSaver } from "./useProgressSaver";
 import { useSkips } from "./useSkips";
+import { useSpokenName } from "./useSpokenName";
 import { useSubtitles } from "./useSubtitles";
 import { useVideoControls } from "./useVideoControls";
 
@@ -52,7 +55,8 @@ type Props = {
   /** Sorted episode numbers the source has, used for the next episode. May be empty. */
   episodes: number[];
   lang: Lang;
-  /** Audio to start on for this play ("original" or a dub's language), set by the Language menu. */
+  /** Audio to start on for this play ("original" or a dub's language), set by the Language menu
+   * or by the room. */
   audio?: string;
   /** Seconds to start from: the saved position, or where a source or sub/dub switch left off. */
   startAt: number;
@@ -82,6 +86,7 @@ const CAPTIONS_CLEAR = "var(--captions-clear, 9rem)";
 export function Player(props: Props) {
   const { source, animeId, episode, title, episodes, lang, startAt, subtitleLang, room, showSkips } = props;
   const t = useTranslations("player");
+  const spoken = useSpokenName();
   const locale = useLocale();
   const router = useRouter();
   const toast = useToast();
@@ -144,16 +149,6 @@ export function Player(props: Props) {
   const playingName = streamLabel(names, playingFrom);
   // In a room only the host moves everyone to another stream.
   const canSwitchStream = !room || room.switchStream !== undefined;
-  // The room's stream couldn't play for the host: the room moves to the one that did.
-  const following = useFollowFallback({
-    room,
-    animeId,
-    episode,
-    asked: { source, lang },
-    playing: playingFrom,
-    ready: url !== null,
-    automatic,
-  });
   // Set when the room just moved here because its stream couldn't play: said once, over the video.
   const [moved] = useState(() => recentFollow(animeId, episode));
   const audioNames = hls.audioTracks.map((a) => ({ ...a, label: languageName(a.lang, locale) ?? a.label }));
@@ -164,6 +159,13 @@ export function Player(props: Props) {
     hls.chooseAudio(id);
     const lang = hls.audioTracks.find((a) => a.id === id)?.lang;
     if (lang) void api.PUT("/watch/preferences", { body: { audio_lang: lang } }).catch(() => undefined);
+    const audio = audioToKeep(lang);
+    if (audio) room?.keepOwnTracks({ audio });
+  };
+  const chooseSubtitle = (index: number) => {
+    subtitles.chooseTrack(index);
+    const lang = index < 0 ? "off" : tracks[index]?.lang;
+    if (lang && lang !== "und") room?.keepOwnTracks({ subs: lang });
   };
 
   const next = episodes.find((e) => e > episode);
@@ -173,10 +175,10 @@ export function Player(props: Props) {
   useEffect(() => {
     if (nearEnd && next !== undefined) {
       warmPlayback(nextSource, animeId, next, nextLang);
-      // Rooms keep their own source menu for now.
-      if (!room) warmLanguages(animeId, next);
+      // A room's guests have no Language menu to fill.
+      if (canSwitchStream) warmLanguages(animeId, next);
     }
-  }, [nearEnd, nextSource, animeId, next, nextLang, room]);
+  }, [nearEnd, nextSource, animeId, next, nextLang, canSwitchStream]);
   const backHref = `/anime/${animeId}`;
   const dropped = useDroppedPrompt(animeId);
   const { save, onTime } = useProgressSaver(video, animeId, episode, dropped.check);
@@ -220,16 +222,18 @@ export function Player(props: Props) {
     };
   }, [animeId, episode, wantStreams]);
 
-  // The Language menu. A room keeps its source menu: there the host's pick has to move everyone.
+  // The Language menu. In a room only the host has it, and a pick moves everyone.
+  const now = { audioTracks: hls.audioTracks, audioTrack: hls.audioTrack, subtitles: tracks, subtitle: selected, source: answered, lang: answeredLang };
   const language = useLanguageSwitch({
     animeId,
     episode,
-    enabled: wantStreams && !room,
+    enabled: wantStreams && canSwitchStream,
     loaded: url !== null,
-    now: { audioTracks: hls.audioTracks, audioTrack: hls.audioTrack, subtitles: tracks, subtitle: selected, source: answered, lang: answeredLang },
+    now,
+    pickForRoom: room?.pickLanguage,
     heights: hls.qualities.map((q) => q.height),
     chooseAudio,
-    chooseSubtitle: subtitles.chooseTrack,
+    chooseSubtitle,
     showSubtitle: subtitles.showTrack,
     position: () => video.current?.currentTime ?? current,
     reload: (href) => router.replace(href),
@@ -239,6 +243,31 @@ export function Player(props: Props) {
       retry();
     },
     onPicked: () => setSettingsOpen(false),
+  });
+  const roomLanguage = useRoomLanguage({
+    room,
+    asked: { source, lang },
+    // `askStreams` is set by the metadata, when the stream's own tracks are in.
+    loaded: url !== null && askStreams,
+    now,
+    choices: language.choices,
+    failed: language.failed,
+    chooseAudio: hls.chooseAudio,
+    showSubtitle: subtitles.showTrack,
+    startOn: subtitles.startOn,
+    retry,
+  });
+  // The room's stream couldn't play for the host, or lacks the room's language: the room moves on.
+  const following = useFollowFallback({
+    room,
+    animeId,
+    episode,
+    asked: { source, lang },
+    playing: playingFrom,
+    ready: url !== null,
+    failed: error !== null,
+    automatic,
+    language: roomLanguage,
   });
 
   // Whole seconds, so the small corrections players make to the length don't ask again.
@@ -343,6 +372,9 @@ export function Player(props: Props) {
     if (next !== undefined && autoNext) setCountdown(NEXT_COUNTDOWN);
   }
 
+  // A guest whose video has one quality and no tracks has nothing to set.
+  const hasSettings =
+    !room || canSwitchStream || !url || !askStreams || tracks.length > 0 || audioNames.length > 1 || hls.qualities.length > 1;
   const others = canSwitchStream ? streams.filter((s) => !sameStream(s, { source, lang })) : [];
   const streamName = automatic ? t("autoPlaying", { stream: playingName }) : playingName;
   const shown = active || !playing || ended || settingsOpen || error !== null;
@@ -503,6 +535,7 @@ export function Player(props: Props) {
             volume={volume}
             fullscreen={fullscreen}
             settingsOpen={settingsOpen}
+            hasSettings={hasSettings}
             strip={strip}
             ended={ended}
             hasNext={next !== undefined}
@@ -572,9 +605,11 @@ export function Player(props: Props) {
               : undefined
           }
           moved={
-            moved
-              ? t("roomFollowedFallback", moveLabels(names, moved.failed, moved.playing))
-              : undefined
+            roomLanguage.unavailable && canSwitchStream && room?.language
+              ? t("roomLanguageMissing", { language: spoken(room.language) })
+              : moved
+                ? t(moved.why === "language" ? "roomFollowedLanguage" : "roomFollowedFallback", moveLabels(names, moved.from, moved.to))
+                : undefined
           }
           debug={room.debug && { stats: sync.stats, ...room.debug }}
         />
@@ -591,8 +626,9 @@ export function Player(props: Props) {
           />
           <SettingsMenu
             key={settingsView}
-            languages={!room && language.listed ? language.rows() : null}
+            languages={language.listed ? language.rows() : null}
             languageName={language.label}
+            forRoom={room !== undefined}
             initialView={settingsView}
             qualities={hls.qualities}
             quality={hls.quality}
@@ -606,7 +642,7 @@ export function Player(props: Props) {
             streamName={streamName}
             subtitleNames={subtitleNames}
             subtitle={selected}
-            onSubtitle={subtitles.chooseTrack}
+            onSubtitle={chooseSubtitle}
             speeds={room ? [] : SPEEDS}
             rate={rate}
             onRate={(r) => {

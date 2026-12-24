@@ -5,6 +5,7 @@ import { useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { BottomSheet } from "@/components/ui/BottomSheet";
 
+import { PlayerIcon } from "./icons";
 import type { LanguageRow } from "./useLanguageSwitch";
 import { BACKGROUNDS, COLORS, POSITIONS, SIZES, type SubtitleStyle } from "./subtitleStyle";
 
@@ -17,6 +18,8 @@ type Props = {
   languages: LanguageRow[] | null;
   /** What language is playing, for the main list. */
   languageName: string;
+  /** A room's host: a language or a source picked here moves everyone. */
+  forRoom?: boolean;
   /** The list to open on. */
   initialView?: "main" | "language";
   qualities: Quality[];
@@ -112,6 +115,17 @@ function Option({ checked, onClick, children }: { checked: boolean; onClick: () 
   );
 }
 
+/** Says that a pick here isn't only for the person making it. */
+function ForRoom() {
+  const t = useTranslations("player");
+  return (
+    <p className="flex items-center gap-2.5 px-3 py-2.5 text-xs text-soft">
+      <PlayerIcon name="people" />
+      {t("roomForEveryone")}
+    </p>
+  );
+}
+
 function Chips<T extends string>({
   label,
   values,
@@ -187,6 +201,7 @@ export function SettingsMenu(props: Props) {
                 ))}
             </div>
           ))}
+          {props.forRoom && <ForRoom />}
           {props.streams.length > 1 && (
             <div className="mt-1 border-t border-line pt-1">
               <Row label={t("source")} value={props.streamName} onClick={() => setView("source")} />
@@ -204,6 +219,7 @@ export function SettingsMenu(props: Props) {
               {label}
             </Option>
           ))}
+          {props.forRoom && <ForRoom />}
         </div>
       );
       break;

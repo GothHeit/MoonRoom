@@ -12,6 +12,8 @@ import { useServerClock } from "./clock";
 import { expectedPosition, newer, type LocalEvent, type Playback } from "./sync";
 
 export type RoomState = components["schemas"]["RoomOut"];
+/** A choice of the Language menu, put on everyone in the room. */
+export type RoomLanguage = components["schemas"]["RoomLanguageIn"];
 export type ChatMessage = {
   id: string;
   user_id: string;
@@ -24,7 +26,10 @@ export type ChatMessage = {
 export type RoomEvent =
   | { kind: "joined" | "left" | "played"; name: string }
   | { kind: "paused" | "jumped"; name: string; position: number }
-  | { kind: "episode"; episode: number };
+  | { kind: "episode"; episode: number }
+  | { kind: "language"; name: string; spoken: RoomLanguage };
+/** The host just changed the language, said over the video for a moment. */
+export type LanguageSwitch = { name: string; spoken: RoomLanguage; version: number };
 export type ChatLine = ChatMessage | (RoomEvent & { id: string; event: true });
 /** A reaction someone just sent, floating over the video for a moment. */
 export type Floating = { id: string; emoji: string; username: string };
@@ -71,6 +76,7 @@ export function useRoom(initial: RoomState, onError?: (code: string) => void) {
   const [reached, setReached] = useState(false);
   const [reactions, setReactions] = useState<Floating[]>([]);
   const [toasts, setToasts] = useState<ChatMessage[]>([]);
+  const [switched, setSwitched] = useState<LanguageSwitch | null>(null);
 
   useEffect(() => {
     let revision = initial.revision;
@@ -94,6 +100,7 @@ export function useRoom(initial: RoomState, onError?: (code: string) => void) {
     // Null until the first snapshot, which only seeds it: those people were there already.
     let names: Map<string, string> | null = null;
     let episode = initial.episode;
+    let language = initial.language ?? null;
     let last = playbackOf(initial.playback);
     // When this connection's first snapshot arrived; the history follows it at once.
     let snapshotAt: number | null = null;
@@ -123,6 +130,14 @@ export function useRoom(initial: RoomState, onError?: (code: string) => void) {
       names = now;
       if (state.episode !== episode) note({ kind: "episode", episode: state.episode });
       episode = state.episode;
+      const picked = state.language ?? null;
+      const host = now.get(state.host_id);
+      if (picked && host && (picked.language !== language?.language || picked.kind !== language.kind)) {
+        note({ kind: "language", name: host, spoken: picked });
+        setSwitched({ name: host, spoken: picked, version: picked.version });
+        later(TOAST_MS, () => setSwitched((shown) => (shown?.version === picked.version ? null : shown)));
+      }
+      language = picked;
       if (state.playback.version > last.version) last = playbackOf(state.playback);
       setRoom(state);
       setPlayback((current) => newer(current, playbackOf(state.playback)));
@@ -313,7 +328,13 @@ export function useRoom(initial: RoomState, onError?: (code: string) => void) {
     [path, report],
   );
   const switchStream = useCallback(
-    (to: StreamChoice) => report(api.PUT("/watch/rooms/{code}/stream", { ...path, body: to })),
+    (to: StreamChoice, language?: RoomLanguage) =>
+      report(
+        api.PUT("/watch/rooms/{code}/stream", {
+          ...path,
+          body: { ...to, language: language && { language: language.language, kind: language.kind } },
+        }),
+      ),
     [path, report],
   );
   const setLocked = useCallback(
@@ -332,6 +353,7 @@ export function useRoom(initial: RoomState, onError?: (code: string) => void) {
     reconnecting: reached && status === "connecting",
     reactions,
     toasts,
+    switched,
     send,
     setBuffering,
     reportPosition,

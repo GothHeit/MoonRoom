@@ -3,6 +3,8 @@
 import { FocusContext, useFocusable } from "@noriginmedia/norigin-spatial-navigation";
 import { useEffect, useRef } from "react";
 
+import { PlayerIcon } from "@/components/player/icons";
+
 import { useTvFocus } from "../useTvFocus";
 import { setFocus } from "../spatial";
 
@@ -73,13 +75,15 @@ type Props = {
   sections: MenuSection[];
   /** Shown while the sections have nothing to offer yet. */
   empty: string;
+  /** A line under the title: what picking here does, when it isn't only for this TV. */
+  note?: string;
 };
 
 /**
  * The player's side panel (subtitles, audio, source): lists of choices with the current one
  * ticked. Focus stays inside it until Back closes it, and starts on the current choice.
  */
-export function TvPlayerMenu({ title, sections, empty }: Props) {
+export function TvPlayerMenu({ title, sections, empty, note }: Props) {
   const { ref, focusKey } = useFocusable<object, HTMLDivElement>({ focusKey: MENU_KEY, isFocusBoundary: true, trackChildren: true });
   const options = sections.flatMap((s) => s.options);
   // A heading per section only when there is more than one to tell apart.
@@ -105,6 +109,12 @@ export function TvPlayerMenu({ title, sections, empty }: Props) {
         className="no-scrollbar absolute inset-y-0 right-0 w-[40rem] overflow-y-auto border-l border-line bg-surface px-10 py-14"
       >
         <h2 className="px-8 text-[3rem] leading-none">{title}</h2>
+        {note && (
+          <p className="mt-5 flex items-center gap-3 px-8 text-[1.25rem] text-soft [&_svg]:h-7 [&_svg]:w-7 [&_svg]:shrink-0">
+            <PlayerIcon name="people" />
+            {note}
+          </p>
+        )}
         {options.length === 0 && <p className="mt-8 px-8 text-[1.75rem] text-muted">{empty}</p>}
         {sections.map((section) =>
           section.options.length === 0 ? null : (

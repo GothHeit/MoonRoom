@@ -4977,6 +4977,64 @@
         "title": "RoomInviteIn",
         "type": "object"
       },
+      "RoomLanguageIn": {
+        "description": "A choice of the Language menu (see /watch/languages).",
+        "properties": {
+          "kind": {
+            "enum": [
+              "sub",
+              "dub"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "language": {
+            "enum": [
+              "pt",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "kind"
+        ],
+        "title": "RoomLanguageIn",
+        "type": "object"
+      },
+      "RoomLanguageOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "sub",
+              "dub"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "language": {
+            "enum": [
+              "pt",
+              "en"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "language",
+          "kind",
+          "version"
+        ],
+        "title": "RoomLanguageOut",
+        "type": "object"
+      },
       "RoomOut": {
         "properties": {
           "anime_id": {
@@ -5009,6 +5067,16 @@
             ],
             "title": "Lang",
             "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoomLanguageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "locked": {
             "title": "Locked",
@@ -5056,6 +5124,7 @@
           "title",
           "episode",
           "lang",
+          "language",
           "locked",
           "open",
           "members",
@@ -5512,6 +5581,16 @@
             ],
             "title": "Lang",
             "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoomLanguageIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "source": {
             "maxLength": 40,
@@ -12791,7 +12870,7 @@
     },
     "/watch/rooms/{code}/stream": {
       "put": {
-        "description": "The host switches everyone to another source, or between sub and dub.",
+        "description": "The host switches everyone to another source or language, or between sub and dub.",
         "operationId": "switch_stream_watch_rooms__code__stream_put",
         "parameters": [
           {
